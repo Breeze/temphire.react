@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 import { environment } from '../../environments/environment';
 import { setTokenSource } from '../core/services/api-fetch';
 import { EventAggregator } from '../core/services/event-aggregator';
-import { QuinnConversation } from './quinn.service';
+import { LOOKUP_QUESTIONS, QuinnConversation } from './quinn.service';
 
 /**
  * Port of the Angular client's `quinn/quinn.service.spec.ts`.  The answer is streamed through a
@@ -40,6 +40,8 @@ describe('QuinnConversation', () => {
       () => ({
         username: 'anna@harbor.test',
         tenantName: 'Harbor Staffing',
+        canEditStaffing: true,
+        canReadStaffing: true,
       }),
       events,
     );
@@ -116,6 +118,50 @@ describe('QuinnConversation', () => {
     quinn.open();
 
     expect(quinn.getState().messages[0].content).toMatch(/^Hi Anna!.*Harbor Staffing/s);
+  });
+
+  /** A conversation for Rob, who has the given roles. */
+  const conversationFor = (canEditStaffing: boolean, canReadStaffing: boolean) =>
+    new QuinnConversation(
+      () => ({ username: 'rob@harbor.test', tenantName: 'Harbor Staffing', canEditStaffing, canReadStaffing }),
+      events,
+    );
+
+  it('tells an editor that it can also update addresses and phone numbers', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ companyName: null, models: [] }))));
+    quinn.open();
+
+    expect(quinn.getState().messages[0].content).toContain("update someone's address or phone number");
+    expect(quinn.examples().map((e) => e.label)).toEqual([
+      ...LOOKUP_QUESTIONS.map((e) => e.label),
+      'Change an address',
+      'Change a phone number',
+      'Ask me about my name',
+    ]);
+  });
+
+  it('offers a reader the lookups, but no updates', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ companyName: null, models: [] }))));
+    const forReader = conversationFor(false, true);
+    forReader.open();
+
+    const intro = forReader.getState().messages[0].content;
+    expect(intro).toMatch(/^Hi Rob!.*work history\. Try one of these/s);
+    expect(intro).not.toContain('address');
+    expect(forReader.examples().map((e) => e.label)).toEqual([...LOOKUP_QUESTIONS.map((e) => e.label), 'Ask me about my name']);
+  });
+
+  it("tells a user without a role that it can't look anything up for them", () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ companyName: null, models: [] }))));
+    const noRole = conversationFor(false, false);
+    noRole.open();
+
+    const intro = noRole.getState().messages[0].content;
+    expect(intro).toMatch(/^Hi Rob!/);
+    expect(intro).toContain("doesn't have access to **Harbor Staffing**'s staffing data");
+    expect(intro).not.toContain('I can look things up');
+    // Only the question Quinn can answer without the data.
+    expect(noRole.examples().map((e) => e.label)).toEqual(['Ask me about my name']);
   });
 
   describe('budgets', () => {

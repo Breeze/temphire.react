@@ -21,7 +21,7 @@ export interface QuinnMessage {
    */
   readonly people?: readonly MentionedPerson[];
   /**
-   * A question a tool asks the user while Quinn answers, such as which address to change or
+   * A question a tool asks the user while Quinn answers, such as which address or phone number to change or
    * whether to save the change.  `content` is the question; the pane adds the choices and the
    * buttons.  Not sent to the server as part of the conversation: the answer goes to the tool.
    */
@@ -93,7 +93,8 @@ export interface AgentInfo {
   companyName: string;
 }
 
-export const EXAMPLE_QUESTIONS: readonly ExampleQuestion[] = [
+/** Questions about the staffing data: for editors and readers. */
+export const LOOKUP_QUESTIONS: readonly ExampleQuestion[] = [
   { label: 'Who knows SQL?', question: 'Who knows SQL?' },
   {
     label: 'How many people in each state?',
@@ -102,8 +103,33 @@ export const EXAMPLE_QUESTIONS: readonly ExampleQuestion[] = [
   { label: 'Average hourly rate per skill', question: "What's the average hourly rate per skill?" },
   { label: 'Who has the highest hourly rate?', question: 'Who has the highest hourly rate?' },
   { label: 'Who has been a project manager?', question: 'Who has worked as a project manager?' },
-  { label: 'Ask me about my name', question: 'Tell me about your name. Where does it come from?' },
 ];
+
+/** The changes Quinn can make: for editors only.  Quinn then asks whose, and the new value. */
+export const UPDATE_QUESTIONS: readonly ExampleQuestion[] = [
+  { label: 'Change an address', question: "I'd like to change a staffing resource's address." },
+  { label: 'Change a phone number', question: "I'd like to change a staffing resource's phone number." },
+];
+
+/** The one question Quinn can answer for anyone, without the staffing data. */
+export const NAME_QUESTION: ExampleQuestion = {
+  label: 'Ask me about my name',
+  question: 'Tell me about your name. Where does it come from?',
+};
+
+const EDITOR_QUESTIONS = [...LOOKUP_QUESTIONS, ...UPDATE_QUESTIONS, NAME_QUESTION];
+const READER_QUESTIONS = [...LOOKUP_QUESTIONS, NAME_QUESTION];
+const NO_ROLE_QUESTIONS = [NAME_QUESTION];
+
+/**
+ * The example questions offered under the introduction: only those that get an answer for the
+ * user's role, as the server decides (`McpAccessRules`).  An editor gets the lookups and the
+ * changes, a reader the lookups, and a user with no role, who sees no data, only the question
+ * about Quinn's name.
+ */
+export function exampleQuestions(canEditStaffing: boolean, canReadStaffing: boolean): readonly ExampleQuestion[] {
+  return canEditStaffing ? EDITOR_QUESTIONS : canReadStaffing ? READER_QUESTIONS : NO_ROLE_QUESTIONS;
+}
 
 /** What the pane shows: one immutable snapshot, replaced on every change (see `ChangeNotifier`). */
 export interface QuinnState {
@@ -161,17 +187,30 @@ export class QuinnConversation extends ChangeNotifier {
   private knownPeople: readonly MentionedPerson[] = [];
 
   /**
-   * @param user who is signed in, for the introduction: their name and company.
+   * @param user who is signed in, for the introduction: their name, company, and whether they can
+   *   edit (then Quinn can change addresses and phone numbers for them) and see the staffing data
+   *   (if not, Quinn can't look anything up for them).
    * @param events where a change a tool saved is announced, so the screens that show it refresh.
    */
   constructor(
-    private readonly user: () => { username: string | null; tenantName: string | null },
+    private readonly user: () => {
+      username: string | null;
+      tenantName: string | null;
+      canEditStaffing: boolean;
+      canReadStaffing: boolean;
+    },
     private readonly events: Pick<EventAggregator, 'savedElsewhere'>,
   ) {
     super();
   }
 
   readonly getState = (): QuinnState => this.state;
+
+  /** The example questions under the introduction: see `exampleQuestions`. */
+  examples(): readonly ExampleQuestion[] {
+    const { canEditStaffing, canReadStaffing } = this.user();
+    return exampleQuestions(canEditStaffing, canReadStaffing);
+  }
 
   /** Loads Quinn's name and model, once; the pane shows them in its header. */
   async loadInfo(): Promise<void> {
@@ -477,16 +516,36 @@ export class QuinnConversation extends ChangeNotifier {
     }
   }
 
+  /**
+   * Quinn's first message: who they are and what they can do.  For an editor, also that Quinn can
+   * update an existing address or phone number (the server offers those tools to editors only).
+   * For a user with no role, that Quinn can't look anything up for them: the server refuses every
+   * tool call by such a user.
+   */
   private introduction(): string {
-    const { username, tenantName } = this.user();
+    const { username, tenantName, canEditStaffing: canEdit, canReadStaffing: canRead } = this.user();
     const first = (username ?? '').split('@')[0];
     const greeting = first ? `Hi ${first.charAt(0).toUpperCase()}${first.slice(1)}!` : 'Hi!';
     const company = tenantName ?? this.state.info?.companyName ?? 'your company';
 
+    if (!canRead) {
+      return (
+        `${greeting} I'm **Quinn**, your TempHire assistant.\n\n` +
+        `Your account doesn't have access to **${company}**'s staffing data, so I can't look anything ` +
+        `up for you. An administrator can give you access.\n\n` +
+        `Meanwhile, I'm happy to talk about myself. Curious where my name comes from? *Ask me about my name.*`
+      );
+    }
+
     return (
       `${greeting} I'm **Quinn**, your TempHire assistant.\n\n` +
       `I can look things up in **${company}**'s staffing data for you: who has which skills, ` +
-      `where people are based, their rates and their work history. Try one of these, or ask me anything.\n\n` +
+      `where people are based, their rates and their work history. ` +
+      (canEdit
+        ? `As an editor, you can also have me update someone's address or phone number: tell me whose, ` +
+          `and the new one, and I'll ask you to confirm before anything is saved. `
+        : '') +
+      `Try one of these, or ask me anything.\n\n` +
       `Curious where my name comes from? *Ask me about my name.*`
     );
   }

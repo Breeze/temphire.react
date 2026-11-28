@@ -6,7 +6,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { useAuth, useServices } from '../core/services/app-services';
 import { renderAnswer } from './markdown';
 import './Quinn.css';
-import { EXAMPLE_QUESTIONS, QuinnConversation } from './quinn.service';
+import { QuinnConversation } from './quinn.service';
 import { QuinnLogo } from './QuinnLogo';
 import { QuinnQuestion } from './QuinnQuestion';
 
@@ -202,7 +202,7 @@ export function Quinn() {
 
               {message.intro && (
                 <div className="quinn-examples">
-                  {EXAMPLE_QUESTIONS.map((example) => (
+                  {conversation.examples().map((example) => (
                     <button
                       key={example.label}
                       type="button"

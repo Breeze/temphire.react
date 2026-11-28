@@ -200,14 +200,17 @@ open them in Resource Management. Quinn runs in the server, which exposes the da
 at `/mcp`; it calls the tools with your own access token, so it sees only your company's data, and
 only if your role allows.
 
-An **editor** can also ask Quinn to change an existing address of a staffing resource, an
-experiment in letting Quinn change data.  If the person has several addresses, or the address
-service finds several matches, the pane shows them as radio buttons with OK and Cancel; before
-anything is saved, it shows the current and the new address with Confirm and Cancel
-(`QuinnQuestion`).  Those questions come from the server's tools, and the user answers them, not
-Quinn: see
-[Changing an address through Quinn](https://github.com/Breeze/temphire.server#changing-an-address-through-quinn).
-Once the address is saved, the search list and the open resource refresh (`EventAggregator.savedElsewhere`);
+An **editor** can also ask Quinn to change an existing address or phone number of a staffing
+resource, an experiment in letting Quinn change data.  If the person has several addresses or
+phone numbers, or the address service finds several matches, the pane shows them as radio buttons
+with OK and Cancel; before anything is saved, it shows the current and the new value with Confirm
+and Cancel (`QuinnQuestion`).  A new phone number is checked with the phone number rules and
+written as `(206) 555-1234`, as the phone card does, before Quinn asks which phone number to
+change: an invalid one goes no further.  Those questions come from the server's
+tools, and the user answers them, not Quinn: see
+[Changing an address through Quinn](https://github.com/Breeze/temphire.server#changing-an-address-through-quinn)
+and [Changing a phone number through Quinn](https://github.com/Breeze/temphire.server#changing-a-phone-number-through-quinn).
+Once the change is saved, the search list and the open resource refresh (`EventAggregator.savedElsewhere`);
 if the user is editing that resource with unsaved changes, `ResourceMgt` asks whether to discard
 them, and if not, refreshes the rest and keeps their changes for them to save.
 
@@ -252,7 +255,8 @@ The rules are the server's, in two places: the entities' data annotations (`[Req
 (`server/TempHire.Server/Validation/validation.metadata.json`) for the rules annotations cannot express -
 U.S. addresses with a state and a ZIP code, phone numbers in any of the common U.S. formats, with an area code and exchange the North
 American Numbering Plan can have (written
-as `(206) 555-1234` when the user leaves the field), rates (not negative, at most two decimal
+as `(206) 555-1234` when the user leaves the field, and stored that way by the server's save
+whatever the client sends), rates (not negative, at most two decimal
 places), a plausible date of birth (neither in the future nor more than 123 years ago), work
 experience that starts on or after the date of birth, isn't in the future and ends after it starts
 or not at all (the current job), and a resource with at least one address and one phone number
