@@ -76,6 +76,8 @@ export function ResourceWorkExperience({ staffingResource, readOnly, unitOfWork 
                       entity={item}
                       property="to"
                       disabled={readOnly}
+                      clearable
+                      placeholder="Present"
                       valueFormat="MM/DD/YYYY"
                       rightSection={<IconCalendar size={16} />}
                     />
