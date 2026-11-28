@@ -180,7 +180,8 @@ function toNumber(value: number | string): number | null {
 
 /**
  * A date.  Breeze holds a `Date`; Mantine's date inputs work with `YYYY-MM-DD` strings, so the value
- * is converted both ways, as a local date (the time of day is not shown, so it is not kept).
+ * is converted both ways, as a local date (the time of day is not shown, so it is not kept).  That
+ * matches the server's calendar dates (`DateOnly`), which Breeze holds at local midnight on the day.
  */
 export function EntityDateInput<T extends Entity>({
   entity,
