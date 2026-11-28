@@ -161,11 +161,12 @@ export class QuinnConversation extends ChangeNotifier {
   private knownPeople: readonly MentionedPerson[] = [];
 
   /**
-   * @param user who is signed in, for the introduction: their name and company.
+   * @param user who is signed in, for the introduction: their name, company, and whether they can
+   *   edit (then Quinn can change addresses and phone numbers for them).
    * @param events where a change a tool saved is announced, so the screens that show it refresh.
    */
   constructor(
-    private readonly user: () => { username: string | null; tenantName: string | null },
+    private readonly user: () => { username: string | null; tenantName: string | null; canEditStaffing: boolean },
     private readonly events: Pick<EventAggregator, 'savedElsewhere'>,
   ) {
     super();
@@ -477,8 +478,12 @@ export class QuinnConversation extends ChangeNotifier {
     }
   }
 
+  /**
+   * Quinn's first message: who they are and what they can do.  For an editor, also that Quinn can
+   * update an existing address or phone number (the server offers those tools to editors only).
+   */
   private introduction(): string {
-    const { username, tenantName } = this.user();
+    const { username, tenantName, canEditStaffing: canEdit } = this.user();
     const first = (username ?? '').split('@')[0];
     const greeting = first ? `Hi ${first.charAt(0).toUpperCase()}${first.slice(1)}!` : 'Hi!';
     const company = tenantName ?? this.state.info?.companyName ?? 'your company';
@@ -486,7 +491,12 @@ export class QuinnConversation extends ChangeNotifier {
     return (
       `${greeting} I'm **Quinn**, your TempHire assistant.\n\n` +
       `I can look things up in **${company}**'s staffing data for you: who has which skills, ` +
-      `where people are based, their rates and their work history. Try one of these, or ask me anything.\n\n` +
+      `where people are based, their rates and their work history. ` +
+      (canEdit
+        ? `As an editor, you can also have me update someone's address or phone number: tell me whose, ` +
+          `and the new one, and I'll ask you to confirm before anything is saved. `
+        : '') +
+      `Try one of these, or ask me anything.\n\n` +
       `Curious where my name comes from? *Ask me about my name.*`
     );
   }

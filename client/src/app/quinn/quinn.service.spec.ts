@@ -40,6 +40,7 @@ describe('QuinnConversation', () => {
       () => ({
         username: 'anna@harbor.test',
         tenantName: 'Harbor Staffing',
+        canEditStaffing: true,
       }),
       events,
     );
@@ -116,6 +117,21 @@ describe('QuinnConversation', () => {
     quinn.open();
 
     expect(quinn.getState().messages[0].content).toMatch(/^Hi Anna!.*Harbor Staffing/s);
+  });
+
+  it('tells an editor, and only an editor, that it can update addresses and phone numbers', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ companyName: null, models: [] }))));
+    quinn.open();
+    expect(quinn.getState().messages[0].content).toContain("update someone's address or phone number");
+
+    const forReader = new QuinnConversation(
+      () => ({ username: 'rob@harbor.test', tenantName: 'Harbor Staffing', canEditStaffing: false }),
+      events,
+    );
+    forReader.open();
+    const intro = forReader.getState().messages[0].content;
+    expect(intro).toMatch(/^Hi Rob!.*work history\. Try one of these/s);
+    expect(intro).not.toContain('address');
   });
 
   describe('budgets', () => {
