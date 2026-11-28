@@ -205,7 +205,8 @@ resource, an experiment in letting Quinn change data.  If the person has several
 phone numbers, or the address service finds several matches, the pane shows them as radio buttons
 with OK and Cancel; before anything is saved, it shows the current and the new value with Confirm
 and Cancel (`QuinnQuestion`).  A new phone number is checked with the phone number rules and
-written as `(206) 555-1234`, as the phone card does.  Those questions come from the server's
+written as `(206) 555-1234`, as the phone card does, before Quinn asks which phone number to
+change: an invalid one goes no further.  Those questions come from the server's
 tools, and the user answers them, not Quinn: see
 [Changing an address through Quinn](https://github.com/Breeze/temphire.server#changing-an-address-through-quinn)
 and [Changing a phone number through Quinn](https://github.com/Breeze/temphire.server#changing-a-phone-number-through-quinn).
