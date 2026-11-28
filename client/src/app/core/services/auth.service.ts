@@ -55,6 +55,11 @@ export interface AuthState {
   readonly roles: readonly string[];
   /** May add, change and delete staffing resources: an editor. */
   readonly canEditStaffing: boolean;
+  /**
+   * May see the staffing data: an editor or a reader.  A user with neither role can sign in, but
+   * sees no data, and Quinn can't look anything up for them.
+   */
+  readonly canReadStaffing: boolean;
 }
 
 const TOKENS_KEY = 'temphire.tokens';
@@ -288,8 +293,10 @@ export class AuthService extends ChangeNotifier implements TokenSource {
       tenantName: this.user?.tenantName ?? null,
       roles,
       canEditStaffing: false,
+      canReadStaffing: false,
     };
     state.canEditStaffing = hasAnyRole(state, [Roles.Editor]);
+    state.canReadStaffing = hasAnyRole(state, [Roles.Editor, Roles.Reader]);
     return state;
   }
 }
