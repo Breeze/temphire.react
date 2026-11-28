@@ -250,7 +250,8 @@ how usage is counted, and how to change the budgets or the prices - in detail.
 The rules are the server's, in two places: the entities' data annotations (`[Required]`,
 `[StringLength]`), which reach the client in the Breeze metadata, and the validation metadata
 (`server/TempHire.Server/Validation/validation.metadata.json`) for the rules annotations cannot express -
-U.S. addresses with a state and a ZIP code, phone numbers in any of the common U.S. formats (written
+U.S. addresses with a state and a ZIP code, phone numbers in any of the common U.S. formats, with an area code and exchange the North
+American Numbering Plan can have (written
 as `(206) 555-1234` when the user leaves the field), rates (not negative, at most two decimal
 places), a plausible date of birth (neither in the future nor more than 123 years ago), work
 experience that starts on or after the date of birth, isn't in the future and ends after it starts
