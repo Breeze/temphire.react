@@ -43,7 +43,7 @@ unchanged apart from a first line naming where it came from.
 | `main.ts`, `app/app.config.ts` | `main.tsx` | Providers become wrapping components: `MantineProvider`, `AppServicesProvider`, `ModalsProvider`, `Notifications`, `RouterProvider` |
 | `index.html` | `../index.html` | `<app-root>` becomes `<div id="root">` |
 | `environments/environment.ts` + `environment.development.ts` | `environments/environment.ts` | One file switching on `import.meta.env.DEV`; ports 5100 |
-| `app/app.ts` + `app/app.html` | `app/App.tsx` | `App` provides the toolbar and leave-guard contexts; `Shell` renders; the user menu is Mantine's `Menu` where Angular had Optimus UI's `p-menu` popup |
+| `app/app.ts` + `app/app.html` | `app/App.tsx` | Reads the toolbar groups and the leave question from module-level stores, so nothing wraps it; the user menu is Mantine's `Menu` where Angular had Optimus UI's `p-menu` popup |
 | `app/app.css` | `app/App.css` | `:host` becomes `.app` |
 | `app/app.routes.ts` | `app/app.routes.tsx` | Guards become loaders; `loadComponent` becomes `lazy`; `canDeactivate` moves into the page (`useLeaveGuard`) |
 | `app/auth-callback/auth-callback.component.ts` | `app/auth-callback/AuthCallback.tsx` + `.css` | Redeems the code once even when StrictMode runs the effect twice |
@@ -54,11 +54,11 @@ unchanged apart from a first line naming where it came from.
 
 | Angular | React | Notes |
 |---|---|---|
-| `core/services/auth.service.ts` | `core/services/auth.service.ts` | Same logic; signals become an `AuthState` snapshot read with `useAuth()`; `HttpClient` becomes `fetch` |
+| `core/services/auth.service.ts` | `core/services/auth.service.ts` | Same logic; signals become an `AuthState` snapshot in a Zustand store (`store`), read with `useAuth()`; `HttpClient` becomes `fetch` |
 | `core/services/auth.interceptor.ts` | `core/services/api-fetch.ts` | A `fetch` wrapper shared with Breeze; also sends no cookies |
 | `core/services/auth.guard.ts` | `core/services/auth.guard.ts` | Route loaders |
 | `core/services/entity-manager-provider.ts` | `core/services/entity-manager-provider.ts` | `@Injectable` and `HttpClient` removed |
-| `core/services/unit-of-work.ts` | `core/services/unit-of-work.ts` | The `changes` signal becomes a version number and `subscribe` (`ChangeNotifier`) |
+| `core/services/unit-of-work.ts` | `core/services/unit-of-work.ts` | The `changes` signal becomes a version number and `subscribe` (`ChangeNotifier`): Breeze entities change in place, so not a Zustand store |
 | `core/services/unit-of-work-manager.ts` | `core/services/unit-of-work-manager.ts` | `UnitOfWorkManager<T>`, as in Angular: it subscribes to the save and sign-out events (`onSaved`, `onLoggedOut`) where Angular reads their signals in an `effect` |
 | `core/services/event-aggregator.ts` | `core/services/event-aggregator.ts` | `EventAggregator`, as in Angular.  An event is a subscription plus its latest occurrence (`onSaved` / `lastSave`) rather than a signal.  The search list reloads after a save through TanStack Query (`query-client.ts` invalidates its query) |
 | `core/services/resource-mgt-unit-of-work-manager.ts` | `core/services/resource-mgt-unit-of-work-manager.ts` | Same; created in `app-services.tsx` and passed the registry |
@@ -68,12 +68,12 @@ unchanged apart from a first line naming where it came from.
 | `core/services/error-handler.service.ts` | `core/services/error-handler.ts` | Functions, not a service: `showError`, `describe`, `isHarmless`; toasts through Mantine |
 | `core/services/dialog.service.ts` | `core/services/dialog.service.tsx` | Promise-returning functions over Mantine's modals; content is JSX rather than a component type plus data |
 | `core/dialogs/message-box.component.ts` | `core/dialogs/MessageBox.tsx` | |
-| `core/services/toolbar.service.ts` | `core/services/toolbar.tsx` | A context and `useToolbarGroup`; `canExecute` thunks become `disabled` flags |
+| `core/services/toolbar.service.ts` | `core/services/toolbar.tsx` | A Zustand store; screens register with `useToolbarGroup`, the shell reads `useToolbarGroups`; `canExecute` thunks become `disabled` flags |
 | `core/services/busy.service.ts` | `core/hooks/use-busy.ts` | A hook with `useState` |
 | - | `core/services/change-notifier.ts` | New: the base of services the UI subscribes to |
 | - | `core/services/app-services.tsx` | New: creates the services and puts them in context - the injector's job |
 | - | `core/services/query-client.ts` | New: the TanStack Query client and query keys; reloads the search list after a save and forgets everything at sign-out |
-| - | `core/services/leave-guard.tsx` | New: `useBlocker` and the shell's Logout question - `pendingChangesGuard`'s job |
+| - | `core/services/leave-guard.tsx` | New: `useBlocker`, and the question the shell's Logout asks (`confirmLeave`) - `pendingChangesGuard`'s job |
 | - | `core/hooks/use-unit-of-work.ts` | New: re-renders a component when its unit of work's entities change |
 
 ### Model and validation
@@ -114,7 +114,7 @@ unchanged apart from a first line naming where it came from.
 | Angular | React | Notes |
 |---|---|---|
 | `quinn/quinn.component.ts` + `.css` | `quinn/Quinn.tsx` + `Quinn.css` | The question card in its template (a tool's choice or confirmation) is a component of its own, `quinn/QuinnQuestion.tsx` |
-| `quinn/quinn.service.ts` | `quinn/quinn.service.ts` (`QuinnConversation`) | Created by the pane with `useState`; streams with `response.body.getReader()` |
+| `quinn/quinn.service.ts` | `quinn/quinn.service.ts` (`QuinnConversation`) | Created by the pane with `useState`; its state is a Zustand store the pane reads with `useStore`; streams with `response.body.getReader()` |
 | `quinn/quinn-logo.component.ts` | `quinn/QuinnLogo.tsx` | |
 | `quinn/markdown.pipe.ts` + `link-people.pipe.ts` | `quinn/markdown.ts` (`renderAnswer`) | One function; now sanitizes with DOMPurify |
 | `quinn/link-people.ts` | same | Copied |
@@ -159,9 +159,12 @@ and the pane's effect calls `tick()` every 30 seconds.
   number and date inputs, and a form library.
 - **React Router's data router.** Its loaders do what Angular's guards did, before the page
   renders, and `lazy` routes split the code as `loadComponent` did.
-- **No state management library.** The few services that hold state use React's own
-  `useSyncExternalStore` through a ten-line base class (`ChangeNotifier`). Zustand or Redux would
-  be reasonable for a larger app; here they would add a dependency without removing any code.
+- **Zustand for state the UI shows.** The session (`AuthService.store`) and Quinn's conversation
+  (`QuinnConversation.store`) are *vanilla* Zustand stores, created by their services, which
+  components read with `useStore` (`useAuth` takes a selector). The toolbar's groups are a
+  module-level store, which replaced a context provider. The first port used React's own
+  `useSyncExternalStore` through a ten-line base class (`ChangeNotifier`); only the unit of work
+  still does, since its state is Breeze entities changed in place, not a snapshot.
 - **Vite** builds and serves the app, as the Angular CLI did (it uses Vite internally, too).
 - **The React Compiler, for some components.**  It memoizes the components marked
   `'use memo'` (annotation mode): the ones that take plain values.  None that render Breeze
@@ -187,7 +190,7 @@ Nothing a user would notice; these are the places where the code had to do somet
   dialogs open at a z-index above it and Quinn's pane, as Optimus UI's did.
 - **Logout asks the screen directly.** Angular's Logout navigated to Home and checked whether the
   navigation was blocked; React Router does not report that, so the shell asks the active screen
-  first (`useConfirmLeave`).
+  first (`confirmLeave`).
 - **The item selector takes a label function** instead of a property name, so the compiler checks
   it.
 - **The sign-in callback redeems the code once** even though StrictMode runs the effect twice in

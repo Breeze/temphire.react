@@ -29,6 +29,7 @@ side by side.
 | Components | Optimus UI 2 (MIT fork of PrimeNG) | **Mantine 9** (MIT) |
 | Forms | Signal Forms | Mantine `useForm`; entity inputs bound to Breeze |
 | Loading data that is only shown | `resource()`, `httpResource` | **TanStack Query** (search list, usage, address suggestions) |
+| State the UI shows, outside components | signals in services | **Zustand** stores (session, Quinn's conversation, toolbar) |
 | Tests | Vitest | **Vitest** + React Testing Library |
 | Data | breeze-client 3 | breeze-client 3 - unchanged |
 | Server | [temphire.server](https://github.com/Breeze/temphire.server): ASP.NET Core 10, Breeze .NET 8, EF Core 10, OpenIddict | the same server |
@@ -159,7 +160,7 @@ directive is compiled.
 
 | Compiled | Not compiled |
 |---|---|
-| `Home`, `FrameworkMark`, `QuinnLogo`, `MessageBox`, `ResourceSearch` (its rows are plain DTOs), `Usage` (plain data from the API), `Quinn` (its conversation is a new snapshot on every change), `QuinnQuestion` (a question from that snapshot) | The resource screen, its sections and cards, the `Entity*` inputs, `AddressLine1Input`, the name editor and `ItemSelector`: they render Breeze entities.  The providers and the app shell: they hold mutable services. |
+| `Home`, `FrameworkMark`, `QuinnLogo`, `MessageBox`, `ResourceSearch` (its rows are plain DTOs), `Usage` (plain data from the API), `Quinn` (its conversation is a new snapshot on every change), `QuinnQuestion` (a question from that snapshot), `App`, the shell (the session and the toolbar groups are snapshots from Zustand stores) | The resource screen, its sections and cards, the `Entity*` inputs, `AddressLine1Input`, the name editor and `ItemSelector`: they render Breeze entities.  The providers: they hold mutable services. |
 
 **Why not the components that render Breeze entities.**  The compiler decides what changed by object
 identity, and assumes props and state are never changed in place.  Breeze entities are changed in

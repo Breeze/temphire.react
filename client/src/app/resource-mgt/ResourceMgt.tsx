@@ -69,7 +69,7 @@ export function ResourceMgt() {
   const { resourceMgtUnitOfWorkManager: unitOfWorkManager, saveHandler, events } = useServices();
 
   /** Only editors may add, change or delete; readers see the same screens read-only. */
-  const mayEdit = useAuth().canEditStaffing;
+  const mayEdit = useAuth((session) => session.canEditStaffing);
 
   const busy = useBusy();
 

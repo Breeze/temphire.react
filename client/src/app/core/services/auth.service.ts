@@ -1,6 +1,7 @@
+import { StoreApi, createStore } from 'zustand/vanilla';
+
 import { environment } from '../../../environments/environment';
 import { TokenSource, apiFetch, getJson, HttpError } from './api-fetch';
-import { ChangeNotifier } from './change-notifier';
 import { EntityManagerProvider } from './entity-manager-provider';
 import { challengeFor, randomString } from './pkce';
 import { Roles } from './roles';
@@ -40,8 +41,8 @@ interface PendingSignIn {
 
 /**
  * What the UI shows about the session.  One immutable object, replaced whenever anything in it
- * changes, because that is what React's `useSyncExternalStore` needs: it decides whether to render
- * again by comparing the snapshot it gets with the last one, by identity.  See `useAuth`.
+ * changes, because that is how a Zustand store (and React) tells what changed: by comparing
+ * objects by identity.  See `useAuth`.
  */
 export interface AuthState {
   readonly isLoggedIn: boolean;
@@ -91,13 +92,18 @@ export function hasAnyRole(state: AuthState, roles: readonly string[]): boolean 
  * token on every request, and `accessToken()` renews it shortly before it expires.
  *
  * The logic is unchanged from Angular.  What changed is how the UI sees the session: Angular read
- * signals (`auth.isLoggedIn()`); here the service keeps an `AuthState` snapshot and notifies its
- * subscribers, and components read it with the `useAuth()` hook.
+ * signals (`auth.isLoggedIn()`); here the service keeps an `AuthState` in a Zustand store
+ * (`store`), replaced whenever it changes, and components read it with the `useAuth()` hook.
  */
-export class AuthService extends ChangeNotifier implements TokenSource {
+export class AuthService implements TokenSource {
   private tokens: StoredTokens | null = readJson<StoredTokens>(TOKENS_KEY);
   private user: UserInfo | null = null;
-  private snapshot: AuthState = this.buildState();
+
+  /**
+   * The session as the UI sees it.  A *vanilla* Zustand store - one made outside React, by and for
+   * this service - which components subscribe to with `useAuth()` (`useStore`).
+   */
+  readonly store: StoreApi<AuthState> = createStore<AuthState>()(() => this.buildState());
 
   /** A refresh in progress, shared by every request that needs a token meanwhile. */
   private renewing: Promise<string | null> | null = null;
@@ -105,12 +111,10 @@ export class AuthService extends ChangeNotifier implements TokenSource {
   constructor(
     private readonly emProvider: EntityManagerProvider,
     private readonly events: EventAggregator,
-  ) {
-    super();
-  }
+  ) {}
 
   /** The current `AuthState`: the same object until something in it changes. */
-  readonly getState = (): AuthState => this.snapshot;
+  readonly getState = (): AuthState => this.store.getState();
 
   /** True for requests to the authorization server itself, which carry no access token. */
   isAuthorizationServerRequest(url: string): boolean {
@@ -279,10 +283,9 @@ export class AuthService extends ChangeNotifier implements TokenSource {
     return tokens;
   }
 
-  /** Replaces the snapshot and tells the subscribers - React then renders what depends on it. */
+  /** Replaces the state; the components that read the parts that changed render again. */
   private update(): void {
-    this.snapshot = this.buildState();
-    this.notify();
+    this.store.setState(this.buildState(), true);
   }
 
   private buildState(): AuthState {

@@ -1,7 +1,8 @@
 import { QueryClient } from '@tanstack/react-query';
 import { ValidationService, createValidationService } from 'ideablade-validation';
 import { breezeModelType, breezeRuleSource, breezeValidator } from 'ideablade-validation/breeze';
-import { ReactNode, createContext, useContext, useSyncExternalStore } from 'react';
+import { ReactNode, createContext, useContext } from 'react';
+import { useStore } from 'zustand';
 
 import { clientValidationMetadata } from '../validation/client-validation-metadata';
 import { setTokenSource } from './api-fetch';
@@ -108,9 +109,16 @@ export function useServices(): AppServices {
 /**
  * The session as the UI sees it, kept current: the component that calls this renders again
  * whenever someone signs in or out, or the roles arrive.  Angular read signals for this
- * (`auth.isLoggedIn()`, `auth.roles()`); React subscribes to the service as an external store.
+ * (`auth.isLoggedIn()`, `auth.roles()`); here the component subscribes to the service's Zustand
+ * store (`AuthService.store`).
+ *
+ * With a selector, the component renders again only when what it selects changes:
+ * `useAuth((s) => s.canEditStaffing)` ignores a change of name.  Without one, it gets the whole
+ * state and renders again on any change.
  */
-export function useAuth(): AuthState {
+export function useAuth(): AuthState;
+export function useAuth<T>(selector: (state: AuthState) => T): T;
+export function useAuth<T>(selector?: (state: AuthState) => T): T | AuthState {
   const { auth } = useServices();
-  return useSyncExternalStore(auth.subscribe, auth.getState);
+  return useStore(auth.store, (state) => (selector ? selector(state) : state));
 }

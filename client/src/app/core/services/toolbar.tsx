@@ -1,13 +1,6 @@
-import {
-  ReactNode,
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useMemo,
-  useState,
-} from 'react';
+import { ReactNode, useEffect, useId } from 'react';
+import { create } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 
 /**
  * Port of `Common/Toolbar/ToolbarAction.cs`, by way of the Angular client.
@@ -34,50 +27,42 @@ export function toolbarActions(groups: readonly ToolbarGroup[]): ToolbarAction[]
   return [...groups].sort((a, b) => a.level - b.level).flatMap((group) => group.actions);
 }
 
-type SetGroup = (id: string, group: ToolbarGroup | null) => void;
-
 /**
- * Two contexts, not one, on purpose.  The groups change whenever a screen's commands do; the setter
- * never changes.  A screen only needs the setter, so it reads that context alone, and does not
- * render again every time the toolbar does - which, since registering a group changes the groups,
- * would otherwise go round in a loop.
- */
-const GroupsContext = createContext<readonly ToolbarGroup[]>([]);
-const SetGroupContext = createContext<SetGroup>(() => {});
-
-/**
+ * The groups contributed by screens, by the id of the component that contributed each.
+ *
  * Port of `Common/Toolbar/IToolbarManager.cs` + `ToolbarManager.cs`, by way of the Angular
- * client's `ToolbarService`: holds the groups contributed by the active screen.  The shell combines
- * them with its own groups (see `App`).
+ * client's `ToolbarService`.  A Zustand store: a value outside React that components subscribe to
+ * with a hook, and that any code can change with `setState`.  The shell combines these groups with
+ * its own (see `App`).
+ *
+ * It was a context provider before.  A provider needed two contexts - the groups, and a setter
+ * that never changes - so that a screen registering its group would not render again every time
+ * the groups changed, which would have gone round in a loop.  With a store that falls away: a
+ * screen only *writes* (`setGroup`, a plain function) and never subscribes, and only the shell
+ * reads.  And nothing has to wrap the app.
  */
-export function ToolbarProvider({ children }: { children: ReactNode }) {
-  const [groups, setGroups] = useState<ReadonlyMap<string, ToolbarGroup>>(new Map());
+const useToolbarStore = create<{ groups: ReadonlyMap<string, ToolbarGroup> }>()(() => ({
+  groups: new Map(),
+}));
 
-  // `useCallback` keeps the same function across renders, so the setter context never changes.
-  const setGroup = useCallback<SetGroup>((id, group) => {
-    setGroups((current) => {
-      const next = new Map(current);
-      if (group) {
-        next.set(id, group);
-      } else {
-        next.delete(id);
-      }
-      return next;
-    });
-  }, []);
-
-  const list = useMemo(() => [...groups.values()], [groups]);
-
-  return (
-    <SetGroupContext value={setGroup}>
-      <GroupsContext value={list}>{children}</GroupsContext>
-    </SetGroupContext>
-  );
+function setGroup(id: string, group: ToolbarGroup | null): void {
+  useToolbarStore.setState(({ groups }) => {
+    const next = new Map(groups);
+    if (group) {
+      next.set(id, group);
+    } else {
+      next.delete(id);
+    }
+    return { groups: next };
+  });
 }
 
-/** The groups contributed by screens. */
+/**
+ * The groups contributed by screens.  `useShallow` compares the list item by item, so the shell
+ * renders again only when a group was added, removed or replaced.
+ */
 export function useToolbarGroups(): readonly ToolbarGroup[] {
-  return useContext(GroupsContext);
+  return useToolbarStore(useShallow((state) => [...state.groups.values()]));
 }
 
 /**
@@ -92,12 +77,11 @@ export function useToolbarGroups(): readonly ToolbarGroup[] {
  * every render that produced a new one, and the second removes it on unmount.
  */
 export function useToolbarGroup(group: ToolbarGroup): void {
-  const setGroup = useContext(SetGroupContext);
   const id = useId();
 
   useEffect(() => {
     setGroup(id, group);
-  }, [id, group, setGroup]);
+  }, [id, group]);
 
-  useEffect(() => () => setGroup(id, null), [id, setGroup]);
+  useEffect(() => () => setGroup(id, null), [id]);
 }
