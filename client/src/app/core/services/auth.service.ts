@@ -1,9 +1,9 @@
+import { User, UserManager, WebStorageStateStore } from 'oidc-client-ts';
 import { StoreApi, createStore } from 'zustand/vanilla';
 
 import { environment } from '../../../environments/environment';
-import { TokenSource, apiFetch, getJson, HttpError } from './api-fetch';
+import { TokenSource, getJson } from './api-fetch';
 import { EntityManagerProvider } from './entity-manager-provider';
-import { challengeFor, randomString } from './pkce';
 import { Roles } from './roles';
 import { EventAggregator } from './event-aggregator';
 
@@ -16,26 +16,8 @@ interface UserInfo {
   roles: string[];
 }
 
-/** The token endpoint's answer (RFC 6749, section 5.1). */
-interface TokenResponse {
-  access_token: string;
-  refresh_token?: string;
-  /** Seconds. */
-  expires_in: number;
-}
-
-/** The tokens, kept in session storage: per tab, and gone when the tab closes. */
-interface StoredTokens {
-  accessToken: string;
-  refreshToken: string | null;
-  /** Epoch milliseconds. */
-  expiresAt: number;
-}
-
-/** What a sign-in started, kept until the browser comes back with the code. */
-interface PendingSignIn {
-  state: string;
-  verifier: string;
+/** What a sign-in carries through the server's sign-in page and back. */
+interface SignInState {
   returnUrl: string;
 }
 
@@ -63,11 +45,8 @@ export interface AuthState {
   readonly canReadStaffing: boolean;
 }
 
-const TOKENS_KEY = 'temphire.tokens';
-const PENDING_SIGN_IN_KEY = 'temphire.signIn';
-
 /** Renew the access token when it has less than this left, rather than send one about to expire. */
-const RENEW_BEFORE_MS = 60_000;
+const RENEW_BEFORE_SECONDS = 60;
 
 /** The client id the server registers for this app - see `OAuthSettings.SpaClientId`. */
 const CLIENT_ID = 'temphire-spa';
@@ -78,25 +57,56 @@ const SCOPES = 'staffing offline_access';
 /** The authorization server: TempHire's own server (`environment.authority`, or this origin). */
 const authority = (): string => environment.authority || window.location.origin;
 
+/**
+ * The OAuth client: oidc-client-ts's `UserManager`.  It reads the server's endpoints from its
+ * discovery document (`.well-known/openid-configuration`), so only the client is configured here.
+ */
+function createUserManager(): UserManager {
+  return new UserManager({
+    authority: authority(),
+    client_id: CLIENT_ID,
+    redirect_uri: `${window.location.origin}/auth/callback`,
+    post_logout_redirect_uri: `${window.location.origin}/`,
+    scope: SCOPES,
+    // Plain OAuth: no `openid` scope, so no ID token and no user info endpoint.  Who the user is
+    // comes from the app's own `api/account/me`.
+    loadUserInfo: false,
+    // The tokens, and a sign-in in progress, per tab and gone when the tab closes.  (The tokens
+    // default to session storage; a sign-in in progress would default to local storage.)
+    userStore: new WebStorageStateStore({ store: window.sessionStorage }),
+    stateStore: new WebStorageStateStore({ store: window.sessionStorage }),
+    // Renewed when a request needs it (`accessToken`), not on a timer.
+    automaticSilentRenew: false,
+  });
+}
+
 export function hasAnyRole(state: AuthState, roles: readonly string[]): boolean {
   return roles.some((role) => state.roles.includes(role));
 }
 
 /**
  * Port of the Angular client's `core/services/auth.service.ts` (and before it of
- * `TempHireAuthenticationService.cs`, Punch's `IAuthenticationService`): an OAuth 2.1 client.
+ * `TempHireAuthenticationService.cs`, Punch's `IAuthenticationService`): the session.
  *
  * The app never sees the password: `signIn` sends the browser to the server's sign-in page with
  * the Authorization Code flow and PKCE, the browser comes back to `/auth/callback` with a code, and
  * `completeSignIn` redeems it for an access token and a refresh token.  `apiFetch` puts the access
  * token on every request, and `accessToken()` renews it shortly before it expires.
  *
- * The logic is unchanged from Angular.  What changed is how the UI sees the session: Angular read
- * signals (`auth.isLoggedIn()`); here the service keeps an `AuthState` in a Zustand store
- * (`store`), replaced whenever it changes, and components read it with the `useAuth()` hook.
+ * The OAuth protocol itself is [oidc-client-ts](https://github.com/authts/oidc-client-ts)'s
+ * `UserManager`: the PKCE challenge, the `state` check, redeeming the code, keeping the tokens,
+ * renewing them with the refresh token, and the sign-out request.  (The Angular client, and the
+ * first React port, wrote that by hand.)  What stays here is TempHire's part: who the user is and
+ * what they may do (`api/account/me`), and preparing the Breeze metadata and lookups.
+ *
+ * The UI sees the session through an `AuthState` in a Zustand store (`store`), replaced whenever
+ * it changes; components read it with the `useAuth()` hook.
  */
 export class AuthService implements TokenSource {
-  private tokens: StoredTokens | null = readJson<StoredTokens>(TOKENS_KEY);
+  private readonly userManager = createUserManager();
+
+  /** The signed-in user's tokens, as oidc-client-ts keeps them; null when signed out. */
+  private session: User | null = null;
   private user: UserInfo | null = null;
 
   /**
@@ -105,8 +115,15 @@ export class AuthService implements TokenSource {
    */
   readonly store: StoreApi<AuthState> = createStore<AuthState>()(() => this.buildState());
 
-  /** A refresh in progress, shared by every request that needs a token meanwhile. */
+  /** A renewal in progress, shared by every request that needs a token meanwhile. */
   private renewing: Promise<string | null> | null = null;
+
+  /**
+   * A sign-in already on its way to the server's page.  Shared, because several callers can start
+   * one at once - requests that all get a 401, or StrictMode running a redirect twice - and each
+   * `signinRedirect` stores a pending sign-in that only the last one would ever complete.
+   */
+  private signingIn: Promise<void> | null = null;
 
   constructor(
     private readonly emProvider: EntityManagerProvider,
@@ -116,87 +133,73 @@ export class AuthService implements TokenSource {
   /** The current `AuthState`: the same object until something in it changes. */
   readonly getState = (): AuthState => this.store.getState();
 
-  /** True for requests to the authorization server itself, which carry no access token. */
-  isAuthorizationServerRequest(url: string): boolean {
-    return url.startsWith(`${authority()}/connect/`);
-  }
-
   /**
    * Sends the browser to the server's sign-in page.  Comes back to `/auth/callback`, and from there
    * to `returnUrl`.  If the user is still signed in on the server (its own cookie), the server sends
    * the browser straight back without showing the page.
    */
-  async signIn(returnUrl = '/home'): Promise<void> {
-    const pending: PendingSignIn = { state: randomString(), verifier: randomString(), returnUrl };
-    sessionStorage.setItem(PENDING_SIGN_IN_KEY, JSON.stringify(pending));
-
-    const params = new URLSearchParams({
-      response_type: 'code',
-      client_id: CLIENT_ID,
-      redirect_uri: redirectUri(),
-      scope: SCOPES,
-      state: pending.state,
-      code_challenge: await challengeFor(pending.verifier),
-      code_challenge_method: 'S256',
-    });
-
-    window.location.assign(`${authority()}/connect/authorize?${params.toString()}`);
+  signIn(returnUrl = '/home'): Promise<void> {
+    this.signingIn ??= this.userManager
+      .signinRedirect({ state: { returnUrl } satisfies SignInState })
+      .catch((error: unknown) => {
+        // The browser didn't leave (the server is unreachable, say): let the next call try again.
+        this.signingIn = null;
+        throw error;
+      });
+    return this.signingIn;
   }
 
   /**
    * The second half of `signIn`: checks the answer from the authorization server, redeems the code
    * for tokens, then prepares the Breeze metadata and lookup cache.  Returns where to go next.
    */
-  async completeSignIn(query: URLSearchParams): Promise<string> {
-    const pending = readJson<PendingSignIn>(PENDING_SIGN_IN_KEY);
-    sessionStorage.removeItem(PENDING_SIGN_IN_KEY);
-
-    const error = query.get('error');
-    if (error) {
-      throw new Error(query.get('error_description') ?? `Sign-in failed (${error}).`);
+  async completeSignIn(url = window.location.href): Promise<string> {
+    let session: User;
+    try {
+      session = await this.userManager.signinRedirectCallback(url);
+    } catch (error) {
+      // An error from the server (its `error_description`), or a callback this tab didn't start.
+      const description = (error as { error_description?: string }).error_description;
+      throw new Error(description ?? 'The sign-in could not be completed. Please sign in again.', {
+        cause: error,
+      });
     }
 
-    // The state must be the one this tab sent: otherwise the code is someone else's, slipped in.
-    const code = query.get('code');
-    if (!pending || !code || query.get('state') !== pending.state) {
-      throw new Error('The sign-in could not be completed. Please sign in again.');
-    }
+    // Sign-ins this tab started and never finished (the user left the sign-in page, say) are of no
+    // further use; oidc-client-ts removes those older than its `staleStateAgeInSeconds`.
+    void this.userManager.clearStaleState();
 
-    await this.requestTokens({
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: redirectUri(),
-      client_id: CLIENT_ID,
-      code_verifier: pending.verifier,
-    });
-
+    this.session = session;
     if (!(await this.restoreSession())) {
       throw new Error('Failed to load the entity metadata and lookup cache. Please try again.');
     }
 
-    return pending.returnUrl;
+    return (session.state as SignInState | undefined)?.returnUrl ?? '/home';
   }
 
   /**
    * The access token for a request, renewed first if it is about to expire.  Null when signed out,
    * or when the refresh token is no longer accepted (the user then has to sign in again).
    */
-  accessToken(): Promise<string | null> {
-    const tokens = this.tokens;
-    if (!tokens) {
-      return Promise.resolve(null);
+  async accessToken(): Promise<string | null> {
+    this.session ??= await this.userManager.getUser();
+    const session = this.session;
+    if (!session) {
+      return null;
     }
 
-    if (tokens.expiresAt - Date.now() > RENEW_BEFORE_MS || !tokens.refreshToken) {
-      return Promise.resolve(tokens.accessToken);
+    if ((session.expires_in ?? 0) > RENEW_BEFORE_SECONDS || !session.refresh_token) {
+      return session.access_token;
     }
 
-    this.renewing ??= this.requestTokens({
-      grant_type: 'refresh_token',
-      refresh_token: tokens.refreshToken,
-      client_id: CLIENT_ID,
-    })
-      .then((renewed) => renewed.accessToken)
+    // `signinSilent` uses the refresh token when there is one: a refresh grant at the token
+    // endpoint, no page.  The server rotates the refresh token; oidc-client-ts keeps the newest.
+    this.renewing ??= this.userManager
+      .signinSilent()
+      .then((renewed) => {
+        this.session = renewed;
+        return renewed?.access_token ?? null;
+      })
       .catch(() => {
         this.clearSession();
         return null;
@@ -212,12 +215,7 @@ export class AuthService implements TokenSource {
    */
   logout(): void {
     this.clearSession();
-
-    const params = new URLSearchParams({
-      client_id: CLIENT_ID,
-      post_logout_redirect_uri: `${window.location.origin}/`,
-    });
-    window.location.assign(`${authority()}/connect/logout?${params.toString()}`);
+    void this.userManager.signoutRedirect();
   }
 
   /**
@@ -225,7 +223,8 @@ export class AuthService implements TokenSource {
    * refresh, when the tokens are still in session storage but the in-memory EntityManagers are gone.
    */
   async restoreSession(): Promise<boolean> {
-    if (!this.tokens) {
+    this.session ??= await this.userManager.getUser();
+    if (!this.session) {
       return false;
     }
 
@@ -246,41 +245,12 @@ export class AuthService implements TokenSource {
 
   /** Forgets the tokens and everything loaded with them, without leaving the page. */
   clearSession(): void {
-    sessionStorage.removeItem(TOKENS_KEY);
-    this.tokens = null;
+    void this.userManager.removeUser();
+    this.session = null;
     this.user = null;
     this.events.loggedOut();
     this.emProvider.reset();
     this.update();
-  }
-
-  /** Calls the token endpoint and keeps the tokens it returns. */
-  private async requestTokens(grant: Record<string, string>): Promise<StoredTokens> {
-    const response = await apiFetch(`${authority()}/connect/token`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams(grant),
-    });
-
-    if (!response.ok) {
-      throw new HttpError(response.status, await response.text(), response.statusText);
-    }
-
-    const body = (await response.json()) as TokenResponse;
-    const tokens: StoredTokens = {
-      accessToken: body.access_token,
-      // The server rotates the refresh token at each use: always keep the newest.
-      refreshToken: body.refresh_token ?? this.tokens?.refreshToken ?? null,
-      expiresAt: Date.now() + body.expires_in * 1000,
-    };
-
-    sessionStorage.setItem(TOKENS_KEY, JSON.stringify(tokens));
-    const wasLoggedIn = !!this.tokens;
-    this.tokens = tokens;
-    if (!wasLoggedIn) {
-      this.update();
-    }
-    return tokens;
   }
 
   /** Replaces the state; the components that read the parts that changed render again. */
@@ -291,7 +261,7 @@ export class AuthService implements TokenSource {
   private buildState(): AuthState {
     const roles = this.user?.roles ?? [];
     const state = {
-      isLoggedIn: !!this.tokens,
+      isLoggedIn: !!this.session,
       username: this.user?.username ?? null,
       tenantName: this.user?.tenantName ?? null,
       roles,
@@ -301,19 +271,5 @@ export class AuthService implements TokenSource {
     state.canEditStaffing = hasAnyRole(state, [Roles.Editor]);
     state.canReadStaffing = hasAnyRole(state, [Roles.Editor, Roles.Reader]);
     return state;
-  }
-}
-
-/** Where the authorization server sends the browser back to; registered for this client. */
-function redirectUri(): string {
-  return `${window.location.origin}/auth/callback`;
-}
-
-function readJson<T>(key: string): T | null {
-  try {
-    const value = sessionStorage.getItem(key);
-    return value ? (JSON.parse(value) as T) : null;
-  } catch {
-    return null;
   }
 }

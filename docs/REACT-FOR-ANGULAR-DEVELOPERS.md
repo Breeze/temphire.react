@@ -52,6 +52,7 @@ context, and leaves the rest to other libraries that you choose. For TempHire th
 | HTTP | `HttpClient` + interceptors | `fetch` + a small wrapper, `apiFetch` |
 | Loading data | `resource()`, `httpResource` | [TanStack Query](https://tanstack.com/query) |
 | State outside components | signals in services | [Zustand](https://zustand.docs.pmnd.rs) stores |
+| Sign-in | a hand-written OAuth client | [oidc-client-ts](https://github.com/authts/oidc-client-ts) |
 | Tests | Vitest via the Angular CLI | Vitest + React Testing Library |
 | Data | Breeze | Breeze - unchanged |
 

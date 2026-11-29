@@ -54,7 +54,7 @@ unchanged apart from a first line naming where it came from.
 
 | Angular | React | Notes |
 |---|---|---|
-| `core/services/auth.service.ts` | `core/services/auth.service.ts` | Same logic; signals become an `AuthState` snapshot in a Zustand store (`store`), read with `useAuth()`; `HttpClient` becomes `fetch` |
+| `core/services/auth.service.ts` | `core/services/auth.service.ts` | The OAuth protocol (PKCE, the `state` check, redeeming the code, renewing, signing out) is oidc-client-ts's `UserManager` instead of hand-written code; signals become an `AuthState` snapshot in a Zustand store (`store`), read with `useAuth()` |
 | `core/services/auth.interceptor.ts` | `core/services/api-fetch.ts` | A `fetch` wrapper shared with Breeze; also sends no cookies |
 | `core/services/auth.guard.ts` | `core/services/auth.guard.ts` | Route loaders |
 | `core/services/entity-manager-provider.ts` | `core/services/entity-manager-provider.ts` | `@Injectable` and `HttpClient` removed |
@@ -64,7 +64,8 @@ unchanged apart from a first line naming where it came from.
 | `core/services/resource-mgt-unit-of-work-manager.ts` | `core/services/resource-mgt-unit-of-work-manager.ts` | Same; created in `app-services.tsx` and passed the registry |
 | `core/services/resource-mgt-unit-of-work.ts` | same | Copied |
 | `core/services/repository.ts` | same | Copied |
-| `core/services/pkce.ts`, `roles.ts` | same | Copied |
+| `core/services/pkce.ts` | - | Gone: oidc-client-ts makes the PKCE challenge |
+| `core/services/roles.ts` | same | Copied |
 | `core/services/error-handler.service.ts` | `core/services/error-handler.ts` | Functions, not a service: `showError`, `describe`, `isHarmless`; toasts through Mantine |
 | `core/services/dialog.service.ts` | `core/services/dialog.service.tsx` | Promise-returning functions over Mantine's modals; content is JSX rather than a component type plus data |
 | `core/dialogs/message-box.component.ts` | `core/dialogs/MessageBox.tsx` | |

@@ -14,7 +14,7 @@ const completing = new Map<string, Promise<string>>();
 function completeOnce(auth: AuthService, search: string): Promise<string> {
   let promise = completing.get(search);
   if (!promise) {
-    promise = auth.completeSignIn(new URLSearchParams(search));
+    promise = auth.completeSignIn(window.location.href);
     completing.set(search, promise);
   }
   return promise;

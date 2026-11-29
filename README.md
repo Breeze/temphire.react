@@ -30,6 +30,7 @@ side by side.
 | Forms | Signal Forms | Mantine `useForm`; entity inputs bound to Breeze |
 | Loading data that is only shown | `resource()`, `httpResource` | **TanStack Query** (search list, usage, address suggestions) |
 | State the UI shows, outside components | signals in services | **Zustand** stores (session, Quinn's conversation, toolbar) |
+| Sign-in (OAuth 2.1, code + PKCE) | hand-written client | **oidc-client-ts** |
 | Tests | Vitest | **Vitest** + React Testing Library |
 | Data | breeze-client 3 | breeze-client 3 - unchanged |
 | Server | [temphire.server](https://github.com/Breeze/temphire.server): ASP.NET Core 10, Breeze .NET 8, EF Core 10, OpenIddict | the same server |
