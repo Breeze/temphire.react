@@ -1,11 +1,14 @@
 import { MantineProvider } from '@mantine/core';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { RouterProvider, createMemoryRouter } from 'react-router';
 
 import { AppServicesProvider, createAppServices } from '../core/services/app-services';
 import { Quinn } from './Quinn';
 
-/** The pane closes whenever the route changes, so it never covers the page the user went to. */
+/**
+ * The pane closes whenever the route changes, so it never covers the page the user went to, and on
+ * Escape.
+ */
 describe('Quinn', () => {
   beforeEach(() => {
     sessionStorage.clear();
@@ -45,5 +48,22 @@ describe('Quinn', () => {
 
     await act(() => router.navigate(-1));
     expect(pane()).not.toHaveClass('quinn-pane--open');
+  });
+
+  it('closes the pane on Escape, from the question box too', () => {
+    renderQuinn();
+    const open = () => act(() => screen.getByRole('button', { name: 'Chat with Quinn' }).click());
+
+    open();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(pane()).not.toHaveClass('quinn-pane--open');
+
+    open();
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Your question' }), { key: 'Escape' });
+    expect(pane()).not.toHaveClass('quinn-pane--open');
+
+    open();
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(pane()).toHaveClass('quinn-pane--open');
   });
 });

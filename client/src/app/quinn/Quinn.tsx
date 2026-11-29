@@ -1,4 +1,5 @@
 import { ActionIcon, Textarea } from '@mantine/core';
+import { useInterval, useWindowEvent } from '@mantine/hooks';
 import { IconHourglass, IconSend, IconX } from '@tabler/icons-react';
 import { MouseEvent, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -52,23 +53,18 @@ export function Quinn() {
   }, [conversation]);
 
   // The budget countdown: a tick every half minute while the pane exists, which also notices a
-  // budget starting over.  The effect's clean-up stops the timer when the pane goes.
-  useEffect(() => {
-    const clock = setInterval(() => conversation.tick(), 30_000);
-    return () => clearInterval(clock);
-  }, [conversation]);
+  // budget starting over.  Mantine's `useInterval` starts the timer (`autoInvoke`) and stops it
+  // when the pane goes - an effect that calls `setInterval` and returns `clearInterval`.
+  useInterval(() => conversation.tick(), 30_000, { autoInvoke: true });
 
   // Escape closes the pane - the Angular `host: { '(document:keydown.escape)': ... }` listener.
-  // An effect that adds a listener returns the function that removes it again.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        conversation.close();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [conversation]);
+  // Mantine's `useWindowEvent` adds the listener and removes it when the pane goes.  (Not
+  // `useHotkeys`: it ignores keys typed in a text box, and Escape in the question box closes too.)
+  useWindowEvent('keydown', (event) => {
+    if (event.key === 'Escape') {
+      conversation.close();
+    }
+  });
 
   // Every navigation closes the pane - the Angular version's `NavigationEnd` subscription in
   // `QuinnService`.  The location's `key` is new for every navigation, even to the same URL.
