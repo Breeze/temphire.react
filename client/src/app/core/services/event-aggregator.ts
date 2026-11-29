@@ -59,8 +59,8 @@ class EventChannel<T> {
  * (`SavedMessage`, `LoggedOutMessage`) without knowing about each other.
  *
  * Angular holds each event's latest occurrence in a signal.  React has no signals, so an event here
- * is a subscription (`onSaved`, `IHandle<SavedMessage>`) plus the latest occurrence (`lastSave`),
- * which a component reads with `useSyncExternalStore` (`useLastSave`).  A notification method
+ * is a subscription (`onSaved`, `IHandle<SavedMessage>`) plus the latest occurrence (`lastSave`).
+ * The search list reloads on a save through TanStack Query (`query-client.ts`).  A notification method
  * (`saved`, `loggedOut`) publishes one.  The aggregator only carries the events; it knows nothing of
  * who listens.  Created once in `createAppServices` (`useServices().events`).
  */
@@ -69,8 +69,7 @@ export class EventAggregator {
   private readonly logouts = new EventChannel<LoggedOutEvent>();
 
   /**
-   * The latest successful save, or `null` before the first.  Port of Punch's `SavedMessage`: the
-   * search list reloads on it.
+   * The latest successful save, or `null` before the first.  Port of Punch's `SavedMessage`.
    */
   readonly lastSave = this.saves.latest;
 

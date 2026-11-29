@@ -542,7 +542,8 @@ export function ResourceMgt() {
 
   /**
    * After a change saved elsewhere, such as an address Quinn changed.  The search list reloads by
-   * itself (it reads `useLastSave`); the resource on screen is reloaded here.
+   * itself (a save invalidates its query, see `query-client.ts`); the resource on screen is reloaded
+   * here.
    *
    * - **Viewing:** the shared cache has been dropped, so the resource is read again, whichever it is.
    * - **Editing another resource:** its sandbox is untouched; nothing to do.

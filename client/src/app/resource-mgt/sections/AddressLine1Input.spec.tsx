@@ -4,7 +4,7 @@ import { ValidationForm, ValidationProvider } from 'ideablade-validation/react';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 
-import { newTestManager, renderWithMantine } from '../../../test-utils';
+import { newTestManager, renderWithProviders } from '../../../test-utils';
 import type { Address } from '../../core/model';
 import { NO_STATE, fillAddress, suggestAddresses } from '../../core/services/address-suggestions';
 import { AddressLine1Input } from './AddressLine1Input';
@@ -62,7 +62,7 @@ describe('AddressLine1Input', () => {
   function setUp() {
     const address = newAddress({ address1: '' });
     const validation = createValidationService({ modelTypeResolvers: [breezeModelType] });
-    renderWithMantine(
+    renderWithProviders(
       <ValidationProvider service={validation}>
         <ValidationForm model={address}>
           <AddressLine1Input id="address1" address={address} stateIds={[washington]} readOnly={false} />

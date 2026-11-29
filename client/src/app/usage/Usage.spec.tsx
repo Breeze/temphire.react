@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 
 import { environment } from '../../environments/environment';
 import { setTokenSource } from '../core/services/api-fetch';
-import { renderWithMantine } from '../../test-utils';
+import { renderWithProviders } from '../../test-utils';
 import { Usage, toMeter } from './Usage';
 import { UsageDto, UsagePeriodDto } from './usage.model';
 
@@ -83,7 +83,7 @@ describe('Usage', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('shows each model, the current one first, in dollars with the tokens', async () => {
-    renderWithMantine(<Usage />);
+    renderWithProviders(<Usage />);
 
     const claude = await screen.findByRole('region', { name: 'Claude claude-sonnet-5-5' });
     const models = screen.getAllByRole('region', { name: /claude-sonnet-5-5|qwen3/ });
@@ -98,14 +98,14 @@ describe('Usage', () => {
   });
 
   it('warns when a budget is nearly used up', async () => {
-    renderWithMantine(<Usage />);
+    renderWithProviders(<Usage />);
 
     const claude = await screen.findByRole('region', { name: 'Claude claude-sonnet-5-5' });
     expect(claude.querySelector('.usage__meter--warn')).toHaveTextContent('You');
   });
 
   it('shows an unlimited model with its tokens, without bars or reset times', async () => {
-    renderWithMantine(<Usage />);
+    renderWithProviders(<Usage />);
 
     const ollama = await screen.findByRole('region', { name: 'Ollama qwen3:4b-instruct' });
     expect(ollama).toHaveTextContent('No limits');

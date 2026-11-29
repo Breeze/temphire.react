@@ -1,6 +1,8 @@
 import { useFieldValidation } from 'ideablade-validation/react';
 import { Autocomplete } from '@mantine/core';
-import { useEffect, useRef, useState } from 'react';
+import { useDebouncedValue } from '@mantine/hooks';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 
 import type { Address } from '../../core/model';
 import {
@@ -9,6 +11,7 @@ import {
   noAddressSuggestions,
   suggestAddresses,
 } from '../../core/services/address-suggestions';
+import { queryKeys } from '../../core/services/query-client';
 import { errorProps } from '../../core/validation/EntityFields';
 
 /** How long the user's typing must pause before the suggestions are asked for, as in Angular. */
@@ -31,9 +34,11 @@ function writeAddress1(address: Address, value: string): void {
  * way, and picking one fills the address form (`fillAddress`).
  *
  * Port of the Angular client's `p-autocomplete` in `resource-address.component.html`.  Mantine's
- * `Autocomplete` shows the suggestions; this asks for them after a pause in the typing, keeps only
- * the answer to the latest text, and shows the data's credit under the field while there are some.
- * Like `EntityTextInput`, it writes what the user types to the entity and reports its touches.
+ * `Autocomplete` shows the suggestions; this asks for them after a pause in the typing (Mantine's
+ * `useDebouncedValue`), with TanStack Query's `useQuery`, which keeps only the answer to the latest
+ * text and remembers earlier answers for a few minutes.  It shows the data's credit under the field
+ * while there are suggestions.  Like `EntityTextInput`, it writes what the user types to the entity
+ * and reports its touches.
  */
 export function AddressLine1Input({
   id,
@@ -48,11 +53,24 @@ export function AddressLine1Input({
   readOnly: boolean;
 }) {
   const field = useFieldValidation('address1');
-  const [found, setFound] = useState<AddressSuggestions>(noAddressSuggestions);
-  const timer = useRef<number | undefined>(undefined);
-  const latest = useRef(0);
+  /** What to suggest addresses for: the typed text, trimmed; empty once one is picked. */
+  const [text, setText] = useState('');
+  /** `text`, once the typing has paused for `DELAY_MS`. */
+  const [pausedText] = useDebouncedValue(text, DELAY_MS);
 
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const { data } = useQuery({
+    queryKey: queryKeys.addressSuggestions(pausedText),
+    queryFn: () => suggestAddresses(pausedText),
+    enabled: !readOnly && pausedText.length >= MIN_LENGTH,
+    // The suggestions for the previous text stay until the new ones arrive.
+    placeholderData: keepPreviousData,
+    // The addresses that start a given way don't change from one minute to the next.
+    staleTime: 5 * 60_000,
+  });
+
+  // None at once when the text gets too short or one is picked, without waiting for the pause.
+  const found: AddressSuggestions =
+    !readOnly && text.length >= MIN_LENGTH ? (data ?? noAddressSuggestions) : noAddressSuggestions;
 
   function typed(value: string): void {
     // Picking a suggestion reports its label as the value too: that one is `picked`'s to handle.
@@ -62,21 +80,7 @@ export function AddressLine1Input({
 
     writeAddress1(address, value);
     field.markTouched();
-
-    window.clearTimeout(timer.current);
-    const request = ++latest.current;
-    const text = value.trim();
-    if (readOnly || text.length < MIN_LENGTH) {
-      setFound(noAddressSuggestions);
-      return;
-    }
-
-    timer.current = window.setTimeout(async () => {
-      const result = await suggestAddresses(text);
-      if (request === latest.current) {
-        setFound(result);
-      }
-    }, DELAY_MS);
+    setText(value.trim());
   }
 
   function picked(label: string): void {
@@ -86,7 +90,7 @@ export function AddressLine1Input({
       field.markTouched();
       // Done with these, and with their credit.  Mantine reports the label as the new value in the
       // same event; `typed` still sees these suggestions then, and leaves the label alone.
-      setFound(noAddressSuggestions);
+      setText('');
     }
   }
 

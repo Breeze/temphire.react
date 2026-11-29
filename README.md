@@ -28,6 +28,7 @@ side by side.
 | Routing | Angular Router | **React Router 8** (data router) |
 | Components | Optimus UI 2 (MIT fork of PrimeNG) | **Mantine 9** (MIT) |
 | Forms | Signal Forms | Mantine `useForm`; entity inputs bound to Breeze |
+| Loading data that is only shown | `resource()`, `httpResource` | **TanStack Query** (search list, usage, address suggestions) |
 | Tests | Vitest | **Vitest** + React Testing Library |
 | Data | breeze-client 3 | breeze-client 3 - unchanged |
 | Server | [temphire.server](https://github.com/Breeze/temphire.server): ASP.NET Core 10, Breeze .NET 8, EF Core 10, OpenIddict | the same server |

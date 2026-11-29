@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { ValidationService, createValidationService } from 'ideablade-validation';
 import { breezeModelType, breezeRuleSource, breezeValidator } from 'ideablade-validation/breeze';
 import { ReactNode, createContext, useContext, useSyncExternalStore } from 'react';
@@ -9,6 +10,7 @@ import { EntityManagerProvider } from './entity-manager-provider';
 import { SaveHandler } from './save-handler';
 import { ResourceMgtUnitOfWorkManager } from './resource-mgt-unit-of-work-manager';
 import { EventAggregator } from './event-aggregator';
+import { createQueryClient } from './query-client';
 
 /**
  * The app's long-lived services, and how components get at them.
@@ -38,6 +40,8 @@ export interface AppServices {
   readonly validation: ValidationService;
   /** How every workspace saves: validates the data when Save is clicked. */
   readonly saveHandler: SaveHandler;
+  /** The cache of data that is only shown (TanStack Query); `main.tsx` provides it to `useQuery`. */
+  readonly queryClient: QueryClient;
 }
 
 export function createAppServices(): AppServices {
@@ -70,12 +74,14 @@ export function createAppServices(): AppServices {
   const resourceMgtUnitOfWorkManager = new ResourceMgtUnitOfWorkManager(emProvider, events);
   const auth = new AuthService(emProvider, events);
   const saveHandler = new SaveHandler();
+  // After the unit-of-work managers: it relies on their dropping the shared cache first on a save.
+  const queryClient = createQueryClient(events);
 
   // Every request goes through `apiFetch`, which gets its token from the session - the counterpart
   // of `provideHttpClient(withInterceptors([authInterceptor]))`.
   setTokenSource(auth);
 
-  return { emProvider, events, resourceMgtUnitOfWorkManager, auth, validation, saveHandler };
+  return { emProvider, events, resourceMgtUnitOfWorkManager, auth, validation, saveHandler, queryClient };
 }
 
 const AppServicesContext = createContext<AppServices | null>(null);

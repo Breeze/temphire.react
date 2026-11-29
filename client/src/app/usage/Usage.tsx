@@ -1,10 +1,11 @@
 import { Alert, Badge, Button, Center, Loader, Progress } from '@mantine/core';
 import { IconRefresh } from '@tabler/icons-react';
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 
 import { environment } from '../../environments/environment';
 import { getJson } from '../core/services/api-fetch';
 import { describe } from '../core/services/error-handler';
+import { queryKeys } from '../core/services/query-client';
 import { UsageDto, UsageMeterDto, UsagePeriodDto } from './usage.model';
 
 import './Usage.css';
@@ -72,43 +73,23 @@ const when = new Intl.DateTimeFormat('en-US', {
  * (`UsageController`); this page only shows them.  It reads them when it opens and on Refresh.
  *
  * **Loading data.**  Angular used `httpResource`, a signal that fetches whenever its URL changes
- * and has `reload()`.  React has no built-in equivalent, so the page keeps the result in state and
- * fetches in an effect.  Refresh bumps a counter that the effect depends on, which runs it again.
- * The `cancelled` flag drops an answer that arrives after the page has gone, or after a newer
- * request was started - the job `httpResource` did by itself.
+ * and has `reload()`.  Here TanStack Query's `useQuery` does that job: it fetches when the page
+ * opens, `refetch()` is Refresh, and `isFetching` / `error` drive the button and the alert.
+ * Opening the page again shows the last numbers at once while it fetches the current ones.
  */
 export function Usage() {
   // Memoized by the React Compiler: plain values only (README, "The React Compiler").
   'use memo';
 
-  const [usage, setUsage] = useState<UsageDto | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [reloads, setReloads] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    getJson<UsageDto>(environment.usageApiRoot)
-      .then((result) => {
-        if (!cancelled) {
-          setUsage(result);
-          setError(null);
-        }
-      })
-      .catch((e: unknown) => {
-        if (!cancelled) {
-          setError(describe(e).detail);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [reloads]);
+  const {
+    data: usage,
+    error,
+    isFetching,
+    refetch,
+  } = useQuery({
+    queryKey: queryKeys.usage,
+    queryFn: () => getJson<UsageDto>(environment.usageApiRoot),
+  });
 
   const company = usage?.companyName ?? 'Your company';
 
@@ -126,20 +107,15 @@ export function Usage() {
         <Button
           variant="outline"
           leftSection={<IconRefresh size={16} />}
-          disabled={loading}
-          onClick={() => {
-            // Loading starts here, with the click, rather than in the effect: setting state in an
-            // effect's body renders twice (React's `set-state-in-effect` lint rule).
-            setLoading(true);
-            setReloads((n) => n + 1);
-          }}
+          disabled={isFetching}
+          onClick={() => void refetch()}
         >
           Refresh
         </Button>
       </header>
 
       {error ? (
-        <Alert color="red">{error}</Alert>
+        <Alert color="red">{describe(error).detail}</Alert>
       ) : usage ? (
         usage.models.map((model) => (
           <section

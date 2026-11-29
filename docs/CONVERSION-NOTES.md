@@ -60,7 +60,7 @@ unchanged apart from a first line naming where it came from.
 | `core/services/entity-manager-provider.ts` | `core/services/entity-manager-provider.ts` | `@Injectable` and `HttpClient` removed |
 | `core/services/unit-of-work.ts` | `core/services/unit-of-work.ts` | The `changes` signal becomes a version number and `subscribe` (`ChangeNotifier`) |
 | `core/services/unit-of-work-manager.ts` | `core/services/unit-of-work-manager.ts` | `UnitOfWorkManager<T>`, as in Angular: it subscribes to the save and sign-out events (`onSaved`, `onLoggedOut`) where Angular reads their signals in an `effect` |
-| `core/services/event-aggregator.ts` | `core/services/event-aggregator.ts` | `EventAggregator`, as in Angular.  An event is a subscription plus its latest occurrence (`onSaved` / `lastSave`) rather than a signal; a component reads the latest with `useLastSave` (`useSyncExternalStore`) |
+| `core/services/event-aggregator.ts` | `core/services/event-aggregator.ts` | `EventAggregator`, as in Angular.  An event is a subscription plus its latest occurrence (`onSaved` / `lastSave`) rather than a signal.  The search list reloads after a save through TanStack Query (`query-client.ts` invalidates its query) |
 | `core/services/resource-mgt-unit-of-work-manager.ts` | `core/services/resource-mgt-unit-of-work-manager.ts` | Same; created in `app-services.tsx` and passed the registry |
 | `core/services/resource-mgt-unit-of-work.ts` | same | Copied |
 | `core/services/repository.ts` | same | Copied |
@@ -72,6 +72,7 @@ unchanged apart from a first line naming where it came from.
 | `core/services/busy.service.ts` | `core/hooks/use-busy.ts` | A hook with `useState` |
 | - | `core/services/change-notifier.ts` | New: the base of services the UI subscribes to |
 | - | `core/services/app-services.tsx` | New: creates the services and puts them in context - the injector's job |
+| - | `core/services/query-client.ts` | New: the TanStack Query client and query keys; reloads the search list after a save and forgets everything at sign-out |
 | - | `core/services/leave-guard.tsx` | New: `useBlocker` and the shell's Logout question - `pendingChangesGuard`'s job |
 | - | `core/hooks/use-unit-of-work.ts` | New: re-renders a component when its unit of work's entities change |
 
@@ -126,7 +127,7 @@ and the pane's effect calls `tick()` every 30 seconds.
 
 | Angular | React | Notes |
 |---|---|---|
-| `usage/usage.component.ts` | `usage/Usage.tsx` + `Usage.css` | `httpResource` becomes state plus a fetch in an effect, with a reload counter; Mantine's `Progress` and `Badge` replace Optimus UI's |
+| `usage/usage.component.ts` | `usage/Usage.tsx` + `Usage.css` | `httpResource` becomes TanStack Query's `useQuery`, Refresh its `refetch()`; Mantine's `Progress` and `Badge` replace Optimus UI's |
 | `usage/usage.model.ts` | same | Copied |
 
 ### Tests
