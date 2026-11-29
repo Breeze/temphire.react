@@ -234,8 +234,9 @@ const canEdit = mayEdit && hasResource && isReadOnly;
 Some consequences worth knowing:
 
 - **State is replaced, not mutated.** React decides whether something changed by *identity*. To
-  change state you give it a new value - `setRows(results)`, or `setOpened(current => new
-  Set(current).add(tab))` - never `rows.push(...)`. An object changed in place looks unchanged.
+  change state you give it a new value - `setSearchText(trimmed)`, or a changed copy such as
+  `new Map(groups)` in `toolbar.tsx` - never `rows.push(...)`. An object changed in place looks
+  unchanged.
 - **Updates are batched.** `attach()` in `ResourceMgt` calls three setters; React renders once.
 - **A setter does not change the variable you already have.** After `setEditMode('edit')`, the
   `editMode` constant in the running function is still `'view'`; the new value arrives with the
@@ -502,7 +503,7 @@ React Router's data router is close to Angular's router in shape. From `app.rout
 | `inject(Router).navigate([...])` | `const navigate = useNavigate(); navigate('/home')` |
 | `routerLink="/resourcemgt"` | `<Link to="/resourcemgt">` |
 | query params bound to inputs (`withComponentInputBinding`) | `useSearchParams()` |
-| `@defer` | `lazy()` + `<Suspense>` - see `ResourceDetail.tsx` |
+| `@defer` | `lazy()` + `<Suspense>`; TempHire splits only its routes, with React Router's `lazy` (`app.routes.tsx`) |
 
 Two differences that mattered here:
 

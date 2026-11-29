@@ -1,7 +1,7 @@
 import { useEntityStoreValidation, useErrorVisibility, useErrorVisibilityVersion } from 'ideablade-validation/react';
-import { Loader, Tabs } from '@mantine/core';
+import { Tabs } from '@mantine/core';
 import { IconAlertCircle } from '@tabler/icons-react';
-import { Suspense, lazy, useState } from 'react';
+import { useState } from 'react';
 
 import { StaffingResource } from '../core/model';
 import { ResourceMgtUnitOfWork } from '../core/services/resource-mgt-unit-of-work';
@@ -9,17 +9,9 @@ import './ResourceDetail.css';
 import { ResourceSummary } from './ResourceSummary';
 import { RESOURCE_TABS, countByTab } from './resource-tabs';
 import { ResourceContactInfo } from './sections/ResourceContactInfo';
-
-// Each loaded, as its own chunk, the first time its tab is opened - Angular's `@defer`.
-const ResourceRates = lazy(() =>
-  import('./sections/ResourceRates').then((m) => ({ default: m.ResourceRates })),
-);
-const ResourceWorkExperience = lazy(() =>
-  import('./sections/ResourceWorkExperience').then((m) => ({ default: m.ResourceWorkExperience })),
-);
-const ResourceSkills = lazy(() =>
-  import('./sections/ResourceSkills').then((m) => ({ default: m.ResourceSkills })),
-);
+import { ResourceRates } from './sections/ResourceRates';
+import { ResourceSkills } from './sections/ResourceSkills';
+import { ResourceWorkExperience } from './sections/ResourceWorkExperience';
 
 /** What every detail section gets: the resource, the edit mode, and the unit of work it lives in. */
 export interface SectionProps {
@@ -35,11 +27,6 @@ export interface SectionProps {
  * `StaffingResourceDetailViewModel.cs`).  The WPF app discovered its sections through MEF; the
  * sections are listed here explicitly, in the same order their `Index` values gave them: Contact
  * Information (0), Rates (10), Work Experience (20), Skills (30).
- *
- * **Lazy tabs.**  Angular deferred the last three tabs with `@defer (when activeTab() === ...)`.
- * React's counterpart is `lazy(() => import(...))`, which loads a component's code the first time
- * it renders, and `<Suspense>`, which shows a fallback until it has.  Here a tab's content renders
- * - and so loads - once the tab has been opened (`opened`), and stays after that.
  */
 export function ResourceDetail({ staffingResource, readOnly, unitOfWork }: SectionProps) {
   /**
@@ -49,20 +36,12 @@ export function ResourceDetail({ staffingResource, readOnly, unitOfWork }: Secti
    * section they were looking at, as in the original.
    */
   const [activeTab, setActiveTab] = useState<string>('contact');
-  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set(['contact']));
-
-  function selectTab(tab: string | null): void {
-    if (tab) {
-      setActiveTab(tab);
-      setOpened((current) => (current.has(tab) ? current : new Set(current).add(tab)));
-    }
-  }
 
   /**
    * How many errors each tab has to show, so a tab with a problem is marked before the user opens
    * it.  They come from the continuous validation of the route's unit of work, which the Save
-   * button and the address and phone lists use too, not from the fields: the lazy tabs have none
-   * until they are opened.  Only the errors the screen shows count (`ErrorVisibility`, in
+   * button and the address and phone lists use too, not from the fields, so they don't depend on
+   * which tab's fields are on screen.  Only the errors the screen shows count (`ErrorVisibility`, in
    * `ResourceMgt`), so a new resource's tabs are not marked until the user breaks a rule or tries
    * to save.
    */
@@ -80,7 +59,7 @@ export function ResourceDetail({ staffingResource, readOnly, unitOfWork }: Secti
     <div className="detail">
       <ResourceSummary staffingResource={staffingResource} readOnly={readOnly} unitOfWork={unitOfWork} />
 
-      <Tabs value={activeTab} onChange={selectTab} className="detail__tabs temphire-card">
+      <Tabs value={activeTab} onChange={(tab) => tab && setActiveTab(tab)} className="detail__tabs temphire-card">
         <Tabs.List>
           {RESOURCE_TABS.map((tab) => {
             const count = errorCounts[tab.value];
@@ -107,19 +86,13 @@ export function ResourceDetail({ staffingResource, readOnly, unitOfWork }: Secti
           <ResourceContactInfo {...props} />
         </Tabs.Panel>
         <Tabs.Panel value="rates">
-          <Suspense fallback={<Loader size="sm" />}>
-            {opened.has('rates') && <ResourceRates {...props} />}
-          </Suspense>
+          <ResourceRates {...props} />
         </Tabs.Panel>
         <Tabs.Panel value="work">
-          <Suspense fallback={<Loader size="sm" />}>
-            {opened.has('work') && <ResourceWorkExperience {...props} />}
-          </Suspense>
+          <ResourceWorkExperience {...props} />
         </Tabs.Panel>
         <Tabs.Panel value="skills">
-          <Suspense fallback={<Loader size="sm" />}>
-            {opened.has('skills') && <ResourceSkills {...props} />}
-          </Suspense>
+          <ResourceSkills {...props} />
         </Tabs.Panel>
       </Tabs>
     </div>

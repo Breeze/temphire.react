@@ -309,8 +309,8 @@ On the client:
   each can be deleted, so the rule is the user's to satisfy.
 - **Tabs with errors are marked.**  Each detail tab shows a red count of the errors it has to show,
   so a problem on a tab the user is not looking at does not have to be hunted for.  The counts come
-  from the same validation of the unit of work, not from the fields - the lazy tabs have none until
-  they are opened - and follow the error visibility (`useErrorVisibility()` and
+  from the same validation of the unit of work, not from the fields, so they don't depend on which
+  tab is open, and follow the error visibility (`useErrorVisibility()` and
   `useErrorVisibilityVersion()` in `ResourceDetail`): a new resource's tabs are marked once the
   user breaks a rule or tries to save.  `resource-tabs.ts` places each error on a tab by the type of
   its entity, and the resource's own rules by their id; its test fails for an entity type or a rule
