@@ -50,6 +50,7 @@ context, and leaves the rest to other libraries that you choose. For TempHire th
 | Components | Optimus UI (PrimeNG fork) | [Mantine](https://mantine.dev) 9 |
 | Forms | Signal Forms | Mantine's `useForm`, and plain controlled inputs |
 | HTTP | `HttpClient` + interceptors | `fetch` + a small wrapper, `apiFetch` |
+| Loading data | `resource()`, `httpResource` | [TanStack Query](https://tanstack.com/query) |
 | Tests | Vitest via the Angular CLI | Vitest + React Testing Library |
 | Data | Breeze | Breeze - unchanged |
 
@@ -322,14 +323,16 @@ Four things that trip up Angular developers:
   an OAuth code twice fails, so `AuthCallback.tsx` shares one promise per code (`completeOnce`).
   Write effects so that running them twice is harmless.
 - **A late response can arrive after the component has moved on.** The clean-up function is the
-  place to say "ignore it": `ResourceSearch` sets `current = false` when a newer search starts.
+  place to say "ignore it": set a flag there, and check it before using the response. For loading
+  data, TempHire leaves this to TanStack Query (see [HTTP](#13-http)), which does it for you.
 - **Effects see the values of their render.** An effect that should read the *latest* state
   without re-running when it changes uses **`useEffectEvent`** - see `selectIfMissing` in
   `ResourceSearch` and `openFromLink` in `ResourceMgt`.
 - **You might not need an effect.** Effects are for synchronising with things *outside* React.
-  Deriving state from other state does not need one; compute it during render. `ResourceSearch`
-  first set a `loading` flag in its effect; the lint rule flagged it, and the fix was to *derive*
-  `loading` (the last result answered an older search) instead of keeping it as state.
+  Deriving state from other state does not need one; compute it during render (the address field's
+  `found` suggestions, say). And loading data is better left to a library: `ResourceSearch` and
+  `Usage` first loaded in effects, with state for the rows, the loading flag and the error, and a
+  flag against late answers; `useQuery` replaced all of that.
 
 Angular's `effect()` and `afterRenderEffect()` are close relatives, but Angular tracks their
 dependencies automatically; in React you list them, and the linter checks the list.
@@ -550,13 +553,31 @@ Two things that came up in the conversion:
 - **Streaming.** Quinn's answer streams in as newline-delimited JSON. Angular read it from
   `HttpClient`'s download progress events; with `fetch`, the body is a stream:
   `response.body.getReader()` plus a `TextDecoder` (see `QuinnConversation.ask`).
-- **Loading a page's data.** The Angular usage page reads `GET api/usage` with `httpResource`: a
-  signal that fetches when the page opens, reports loading and errors, and has `reload()`. React
-  has nothing built in for this, so `usage/Usage.tsx` keeps the result in state and fetches in an
-  effect. Refresh bumps a counter the effect depends on, which runs it again, and the effect's
-  clean-up sets a `cancelled` flag so that a late answer - after the page has gone, or after a
-  newer request - is dropped. Libraries such as TanStack Query package exactly this (caching,
-  retries, refetching); for one request on one page, the effect is enough.
+- **Loading data that is only shown.** The Angular usage page reads `GET api/usage` with
+  `httpResource`: a signal that fetches when the page opens, reports loading and errors, and has
+  `reload()`; the search list is a `resource()`. React has nothing built in for this. The usual
+  choice is [TanStack Query](https://tanstack.com/query), which TempHire uses for the search list,
+  the usage page and the address suggestions:
+
+  ```tsx
+  // Usage.tsx
+  const { data: usage, error, isFetching, refetch } = useQuery({
+    queryKey: queryKeys.usage,
+    queryFn: () => getJson<UsageDto>(environment.usageApiRoot),
+  });
+  ```
+
+  The query client (`core/services/query-client.ts`, provided in `main.tsx`) keeps each answer
+  under its key, drops an answer that a newer request replaced, and shows the cached answer at once
+  when a page opens again while it fetches a fresh one. A new key means a new request: the search
+  list's key is the search text. Refresh is `refetch()`. After a save,
+  `queryClient.invalidateQueries` reloads every search - the port of `IHandle<SavedMessage>` - and
+  at sign-out the cache is cleared.
+
+  **Not for Breeze entities.** The resource screen's data goes through Breeze, as before: Breeze's
+  `EntityManager` is the cache for entities and tracks their changes, and a second cache over them
+  would only disagree with it. TanStack Query is for data the app shows but doesn't edit; the
+  search list is Breeze *projections*, plain objects, which is why it can go through `useQuery`.
 
 ---
 
@@ -646,7 +667,7 @@ that renders HTML from outside needs the same step.
 
 | Angular | React |
 |---|---|
-| `TestBed.configureTestingModule({ providers })` | render inside the providers the component reads (`renderWithMantine`, `AppServicesProvider`) |
+| `TestBed.configureTestingModule({ providers })` | render inside the providers the component reads (`renderWithProviders`, `AppServicesProvider`) |
 | `TestBed.createComponent(X)` | `render(<X ... />)` from Testing Library |
 | `fixture.componentRef.setInput(...)` | pass props |
 | `fixture.whenStable()` | `await screen.findBy...`, `waitFor(...)`, `act(...)` |
@@ -728,6 +749,7 @@ A few things specific to this conversion:
 | `canActivate` | route `loader` |
 | `canDeactivate` | `useBlocker()` |
 | `HttpClient` + interceptor | `fetch` + a wrapper |
+| `resource()` / `httpResource()` | TanStack Query's `useQuery()` |
 | `[innerHTML]` (sanitized) | `dangerouslySetInnerHTML` (not sanitized - use DOMPurify) |
 | zone / change detection | re-rendering on state change |
 | `TestBed` | Testing Library `render` |

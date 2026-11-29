@@ -3,7 +3,7 @@ import { breezeModelType, breezeValidator } from 'ideablade-validation/breeze';
 import { ValidationProvider } from 'ideablade-validation/react';
 import { act, fireEvent, screen } from '@testing-library/react';
 
-import { newTestManager, renderWithMantine } from '../../../test-utils';
+import { newTestManager, renderWithProviders } from '../../../test-utils';
 import rules from '../../../../../server/TempHire.Server/Validation/validation.metadata.json';
 import type { PhoneNumber, StaffingResource } from '../../core/model';
 import { ChangeNotifier } from '../../core/services/change-notifier';
@@ -49,7 +49,7 @@ describe('ResourcePhone', () => {
       modelTypeResolvers: [breezeModelType],
     });
 
-    renderWithMantine(
+    renderWithProviders(
       <ValidationProvider service={validation}>
         <ResourcePhone
           phoneNumber={phoneNumber}

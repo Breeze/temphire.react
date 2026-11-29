@@ -5,7 +5,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { Entity } from 'breeze-client';
 import { vi } from 'vitest';
 
-import { newTestManager, renderWithMantine } from '../../../test-utils';
+import { newTestManager, renderWithProviders } from '../../../test-utils';
 import { StaffingResource } from '../../core/model';
 import { ChangeNotifier } from '../../core/services/change-notifier';
 import { ResourceMgtUnitOfWork } from '../../core/services/resource-mgt-unit-of-work';
@@ -68,7 +68,7 @@ describe('ResourceAddressList', () => {
     // The fields use the validation framework's `ValidationForm`; entities supply their own type.
     const validation = createValidationService({ modelTypeResolvers: [breezeModelType] });
 
-    const { container } = renderWithMantine(
+    const { container } = renderWithProviders(
       <ValidationProvider service={validation}>
         <ResourceAddressList
           staffingResource={staffingResource as unknown as StaffingResource}

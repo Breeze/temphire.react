@@ -19,7 +19,7 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { Entity } from 'breeze-client';
 
 import rules from '../../../../../server/TempHire.Server/Validation/validation.metadata.json';
-import { newTestManager, renderWithMantine } from '../../../test-utils';
+import { newTestManager, renderWithProviders } from '../../../test-utils';
 import { displayNameMetadata, setDisplayNames } from '../model-display-names';
 import { clientValidationMetadata } from './client-validation-metadata';
 import { EntityNumberInput, EntitySelect, EntityTextInput } from './EntityFields';
@@ -65,7 +65,7 @@ describe('entity fields', () => {
         <EntitySelect entity={address} property="stateId" aria-label="State" data={[]} />
       </ValidationForm>
     );
-    renderWithMantine(
+    renderWithProviders(
       <ValidationProvider service={service}>
         {visibility ? (
           <ErrorVisibilityProvider visibility={visibility}>{form}</ErrorVisibilityProvider>
@@ -122,7 +122,7 @@ describe('entity fields', () => {
     }) as Entity & { amount: number | null };
 
     // As the rates section shows a rate.
-    renderWithMantine(
+    renderWithProviders(
       <ValidationProvider service={service}>
         <ValidationForm model={rate}>
           <EntityNumberInput

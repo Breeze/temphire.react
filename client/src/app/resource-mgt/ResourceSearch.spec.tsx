@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 
 import { StaffingResourceListItem } from '../core/projections/staffing-resource-list-item';
 import { AppServices, AppServicesProvider } from '../core/services/app-services';
-import { renderWithMantine } from '../../test-utils';
+import { renderWithProviders } from '../../test-utils';
 import { ResourceSearch } from './ResourceSearch';
 
 /**
@@ -24,7 +24,6 @@ describe('ResourceSearch', () => {
 
   function setUp() {
     searches = [];
-    const events = { onSaved: () => () => undefined, lastSave: () => null };
     const resourceMgtUnitOfWorkManager = {
       get: () => ({
         search: {
@@ -35,9 +34,9 @@ describe('ResourceSearch', () => {
         },
       }),
     };
-    renderWithMantine(
+    renderWithProviders(
       <AppServicesProvider
-        services={{ events, resourceMgtUnitOfWorkManager } as unknown as AppServices}
+        services={{ resourceMgtUnitOfWorkManager } as unknown as AppServices}
       >
         <ResourceSearch selectedId="id-1" onSelectionChange={() => undefined} />
       </AppServicesProvider>,

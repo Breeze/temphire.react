@@ -1,11 +1,11 @@
 import { Button, Input, Loader, ScrollArea, Table, TextInput } from '@mantine/core';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Ref, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react';
 
 import { StaffingResourceListItem } from '../core/projections/staffing-resource-list-item';
-import { useLastSave } from '../core/hooks/use-last-save';
 import { useServices } from '../core/services/app-services';
 import { describe } from '../core/services/error-handler';
-import type { SavedEvent } from '../core/services/event-aggregator';
+import { queryKeys } from '../core/services/query-client';
 import { SHARED_UNIT_OF_WORK_KEY } from '../core/services/unit-of-work-manager';
 import './ResourceSearch.css';
 
@@ -29,8 +29,8 @@ interface ResourceSearchProps {
  * `StaffingResourceSearchViewModel.cs`).  Two details carried over from the original:
  *
  *  - it queries through the **shared** unit of work, so it never sees a sandbox's uncommitted edits;
- *  - it re-runs the search whenever anything is saved anywhere (`IHandle<SavedMessage>`); here, the
- *    save count is a dependency of the effect that loads the results.
+ *  - it re-runs the search whenever anything is saved anywhere (`IHandle<SavedMessage>`); here, a
+ *    save invalidates the search's query (`query-client.ts`).
  *
  * **Props, and events as callback props.**  Angular's `input()`s and `output()`s are both *props*
  * in React: `selectedId` is data passed down; `onSelectionChange` is a function passed down, which
@@ -38,44 +38,47 @@ interface ResourceSearchProps {
  * `viewChild`; `useImperativeHandle` decides what the parent sees through it.
  *
  * **Loading data.**  Angular's `resource()` loaded the results whenever its params changed.  React
- * has no built-in equivalent outside a data router; the classic pattern is an effect that depends
- * on the params, with state for the rows, the loading flag and the error, and a clean-up that
- * ignores a response that arrives after newer params have taken over.
+ * has no built-in equivalent; this uses TanStack Query's `useQuery`, the usual choice in React
+ * apps.  Its key is the search text, so a new search loads; it reports `isFetching` and `error`, and
+ * ignores an answer that arrives after a newer search took over - what an effect with state for the
+ * rows, the loading flag and the error, and a clean-up flag, did here before.
  */
 export function ResourceSearch({ selectedId, onSelectionChange, ref }: ResourceSearchProps) {
   // Memoized by the React Compiler: plain values only (README, "The React Compiler").
   'use memo';
 
-  const { resourceMgtUnitOfWorkManager: unitOfWorkManager, events } = useServices();
-  /** The latest save anywhere - port of `IHandle<SavedMessage>`.  A new one means "load". */
-  const lastSave = useLastSave(events);
+  const { resourceMgtUnitOfWorkManager: unitOfWorkManager } = useServices();
 
   /** What is in the box, as the user types. */
   const [text, setText] = useState('');
-  /** The search that was run - a new object each time, so running the same text again reloads. */
-  const [query, setQuery] = useState({ text: '', run: 0 });
+  /** The text of the search that was run: the query's key, so a new one loads the results. */
+  const [searchText, setSearchText] = useState('');
 
   /**
-   * The last result: which search it answered (the query and the latest save then), its rows and
-   * its error.  "Loading" is not kept as state of its own but *derived*: the pane is loading while
-   * the result is for an older search or an older save.  Deriving rather than syncing state is a
-   * React habit worth having - the effect below then only sets state when the answer arrives,
-   * never at its start.
+   * The results.  `useQuery` runs the search when `searchText` changes, keeps each answer under
+   * its key, and drops an answer that arrives after a newer search took over.  A save anywhere
+   * invalidates every search (see `query-client.ts`), which runs this one again - the port of
+   * `IHandle<SavedMessage>`.
    */
-  const [result, setResult] = useState<{
-    query: typeof query | null;
-    lastSave: SavedEvent | null;
-    rows: StaffingResourceListItem[];
-    error: unknown;
-  }>({ query: null, lastSave: null, rows: [], error: null });
+  const { data, error, isFetching, isPlaceholderData, refetch } = useQuery({
+    queryKey: queryKeys.staffingResourceSearch(searchText),
+    queryFn: () => unitOfWorkManager.get(SHARED_UNIT_OF_WORK_KEY).search.simple(searchText),
+    // The previous rows stay on screen until the new ones arrive - the Angular `linkedSignal`.
+    placeholderData: keepPreviousData,
+    // A new array for every answer, even an unchanged one, so that every answer is checked for the
+    // open resource below, as before.
+    structuralSharing: false,
+  });
+  const rows = data ?? [];
 
-  const loading = result.query !== query || result.lastSave !== lastSave;
-  const rows = result.rows;
-  const error = result.error;
-
-  /** Runs the search for `searchText`. */
-  function runSearch(searchText: string): void {
-    setQuery((current) => ({ text: searchText.trim(), run: current.run + 1 }));
+  /** Runs the search for `text`; the same search again reloads it. */
+  function runSearch(text: string): void {
+    const trimmed = text.trim();
+    if (trimmed === searchText) {
+      void refetch();
+    } else {
+      setSearchText(trimmed);
+    }
   }
 
   useImperativeHandle(ref, () => ({
@@ -101,33 +104,12 @@ export function ResourceSearch({ selectedId, onSelectionChange, ref }: ResourceS
     }
   });
 
-  // Load the results when a search runs and after every save anywhere.
+  // On every answer - not on the previous rows shown while a new search loads.
   useEffect(() => {
-    let current = true;
-
-    unitOfWorkManager
-      .get(SHARED_UNIT_OF_WORK_KEY)
-      .search.simple(query.text)
-      .then(
-        (results) => {
-          if (current) {
-            // The previous rows stay on screen until these arrive - the Angular `linkedSignal`.
-            setResult({ query, lastSave, rows: results, error: null });
-            selectIfMissing(results);
-          }
-        },
-        (failure: unknown) => {
-          if (current) {
-            setResult((previous) => ({ query, lastSave, rows: previous.rows, error: failure }));
-          }
-        },
-      );
-
-    // The clean-up: a newer search, or unmounting, makes this response stale.
-    return () => {
-      current = false;
-    };
-  }, [query, lastSave, unitOfWorkManager]);
+    if (data && !isPlaceholderData) {
+      selectIfMissing(data);
+    }
+  }, [data, isPlaceholderData]);
 
   const box = useRef<HTMLInputElement>(null);
 
@@ -142,7 +124,7 @@ export function ResourceSearch({ selectedId, onSelectionChange, ref }: ResourceS
    */
   function emptied(): void {
     setText('');
-    if (query.text) {
+    if (searchText) {
       runSearch('');
     }
   }
@@ -186,7 +168,7 @@ export function ResourceSearch({ selectedId, onSelectionChange, ref }: ResourceS
           }
         />
         <Button type="submit">Search</Button>
-        {loading && <Loader size="sm" aria-label="Please wait" />}
+        {isFetching && <Loader size="sm" aria-label="Please wait" />}
       </form>
 
       {error !== null && (
@@ -208,7 +190,7 @@ export function ResourceSearch({ selectedId, onSelectionChange, ref }: ResourceS
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {rows.length === 0 ? (
+            {rows.length === 0 && !error ? (
               <Table.Tr>
                 <Table.Td colSpan={6} className="search__empty">
                   No staffing resources matched.

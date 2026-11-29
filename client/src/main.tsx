@@ -7,6 +7,7 @@ import { ValidationProvider } from 'ideablade-validation/react';
 import { MantineProvider } from '@mantine/core';
 import { ModalsProvider } from '@mantine/modals';
 import { Notifications } from '@mantine/notifications';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { configureBreeze } from 'breeze-client';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -55,17 +56,20 @@ createRoot(document.getElementById('root')!).render(
     <MantineProvider theme={temphireTheme}>
       <ErrorBoundary>
         <AppServicesProvider services={services}>
-          {/* The validation hooks' service - `provideValidation` in Angular. */}
-          <ValidationProvider service={services.validation}>
-            {/* Dialogs (dialog.service.tsx) render here, inside the services' context. */}
-            <ModalsProvider>
-              {/* The toasts - `<p-toast />` in Angular.  On top of everything: Mantine's default
-                  (400) put them behind the sticky toolbar (900), and they must show over the
-                  dialogs (1100) and dropdowns (1200) too - see `temphire-theme.ts`. */}
-              <Notifications position="top-right" zIndex={1300} />
-              <RouterProvider router={router} />
-            </ModalsProvider>
-          </ValidationProvider>
+          {/* The cache behind `useQuery` (see `query-client.ts`) - no Angular counterpart. */}
+          <QueryClientProvider client={services.queryClient}>
+            {/* The validation hooks' service - `provideValidation` in Angular. */}
+            <ValidationProvider service={services.validation}>
+              {/* Dialogs (dialog.service.tsx) render here, inside the services' context. */}
+              <ModalsProvider>
+                {/* The toasts - `<p-toast />` in Angular.  On top of everything: Mantine's default
+                    (400) put them behind the sticky toolbar (900), and they must show over the
+                    dialogs (1100) and dropdowns (1200) too - see `temphire-theme.ts`. */}
+                <Notifications position="top-right" zIndex={1300} />
+                <RouterProvider router={router} />
+              </ModalsProvider>
+            </ValidationProvider>
+          </QueryClientProvider>
         </AppServicesProvider>
       </ErrorBoundary>
     </MantineProvider>

@@ -3,7 +3,7 @@ import { breezeModelType } from 'ideablade-validation/breeze';
 import { ValidationProvider } from 'ideablade-validation/react';
 import { act } from '@testing-library/react';
 
-import { newTestManager, renderWithMantine } from '../../../test-utils';
+import { newTestManager, renderWithProviders } from '../../../test-utils';
 import type { Address, StaffingResource } from '../../core/model';
 import { ChangeNotifier } from '../../core/services/change-notifier';
 import type { ResourceMgtUnitOfWork } from '../../core/services/resource-mgt-unit-of-work';
@@ -39,7 +39,7 @@ describe('ResourceAddress', () => {
       city: 'Tacoma',
     }) as unknown as Address;
 
-    const { container } = renderWithMantine(
+    const { container } = renderWithProviders(
       <ValidationProvider service={createValidationService({ modelTypeResolvers: [breezeModelType] })}>
         <ResourceAddress
           address={address}
