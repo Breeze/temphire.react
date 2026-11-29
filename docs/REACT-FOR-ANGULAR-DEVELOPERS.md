@@ -51,6 +51,7 @@ context, and leaves the rest to other libraries that you choose. For TempHire th
 | Forms | Signal Forms | Mantine's `useForm`, and plain controlled inputs |
 | HTTP | `HttpClient` + interceptors | `fetch` + a small wrapper, `apiFetch` |
 | Loading data | `resource()`, `httpResource` | [TanStack Query](https://tanstack.com/query) |
+| State outside components | signals in services | [Zustand](https://zustand.docs.pmnd.rs) stores |
 | Tests | Vitest via the Angular CLI | Vitest + React Testing Library |
 | Data | Breeze | Breeze - unchanged |
 
@@ -416,41 +417,66 @@ How the Angular patterns map:
 
 Context is not free: when a context's value changes, every component that reads it re-renders. So
 put stable things in context (the services object never changes), and let components subscribe to
-the state they show (next section). `toolbar.tsx` splits its context in two for this reason: the
-groups change often, the setter never does, and screens only read the setter.
+the state they show (next section). The toolbar was a context provider in the first port, and had
+to be split into two contexts for this reason - the groups change often, the setter never does,
+and screens only needed the setter. It is a store now, which avoids the problem altogether.
 
 ---
 
-## 10. Services that hold state: external stores
+## 10. Services that hold state: stores
 
 Angular services expose signals, and templates react to them. In React, a component re-renders
-when *its* state changes - so a service's state needs a bridge. The standard one is
+when *its* state changes - so a service's state needs a bridge. React's own is
 `useSyncExternalStore(subscribe, getSnapshot)`: a component subscribes to anything with those two
-functions, and re-renders when the snapshot changes.
+functions, and re-renders when the snapshot changes. [Zustand](https://zustand.docs.pmnd.rs), a
+small and widely used library, packages that as a **store**: a value with `getState`, `setState`
+and `subscribe`, and a `useStore` hook that reads it.
 
-TempHire's stateful services extend a tiny base class:
+`AuthService` keeps the session in a *vanilla* store - one created outside React, by the service:
 
 ```ts
-// change-notifier.ts
-export class ChangeNotifier {
-  readonly subscribe = (listener: () => void) => { ...; return unsubscribe; };
-  protected notify(): void { for (const listener of this.listeners) listener(); }
+// auth.service.ts
+readonly store: StoreApi<AuthState> = createStore<AuthState>()(() => this.buildState());
+
+private update(): void {
+  this.store.setState(this.buildState(), true);   // a new snapshot; `true` replaces, not merges
 }
 ```
 
-`AuthService` keeps an immutable `AuthState` snapshot, replaces it when the session changes, and
-calls `notify()`; components read it with
+and components read it, the whole state or just a part:
 
 ```ts
-export function useAuth(): AuthState {
+// app-services.tsx
+export function useAuth<T>(selector?: (state: AuthState) => T) {
   const { auth } = useServices();
-  return useSyncExternalStore(auth.subscribe, auth.getState);
+  return useStore(auth.store, (state) => (selector ? selector(state) : state));
 }
+
+// ResourceMgt.tsx: renders again only when the role changes, not the name
+const mayEdit = useAuth((session) => session.canEditStaffing);
 ```
 
-The snapshot must be the *same object* until something changes - React compares by identity, and a
-new object on every call would re-render forever. Libraries such as Zustand and Redux package this
-pattern; for a handful of services, the ten-line base class is enough.
+Quinn's conversation works the same way (`QuinnConversation.store`). The toolbar's groups are a
+module-level store, made with `create`, which gives a hook directly (`toolbar.tsx`):
+
+```ts
+const useToolbarStore = create<{ groups: ReadonlyMap<string, ToolbarGroup> }>()(() => ({ groups: new Map() }));
+```
+
+A screen *writes* to it (`useToolbarGroup` calls `useToolbarStore.setState` in an effect) and never
+subscribes; only the shell reads it. So no provider has to wrap the app, and a screen doesn't
+re-render when the toolbar changes.
+
+Two rules carry over from `useSyncExternalStore`:
+
+- **Replace, never change in place.** A store decides what changed by identity: `setState` with a
+  new object. This is also what makes the React Compiler safe for the components that read them.
+- **A selector that builds a new object or array** (`[...state.groups.values()]`) would be "changed"
+  on every call. Wrap it in `useShallow`, which compares the items instead.
+
+The unit of work is the exception. Its state is Breeze entities, changed in place, so it still uses
+`useSyncExternalStore` directly, with a version number as its snapshot (`ChangeNotifier`,
+`useUnitOfWork`; see [Breeze entities](#14-breeze-entities-and-reacts-immutability)).
 
 ---
 
@@ -483,7 +509,7 @@ Two differences that mattered here:
 - A loader, like a guard, runs outside any component and cannot use hooks. The loaders get the
   services as an argument instead: `createRoutes(services)`.
 - Leaving a page is blocked from *inside* the page, and a navigation does not report whether it was
-  blocked. The shell's Logout therefore asks the active screen directly (`useConfirmLeave`), where
+  blocked. The shell's Logout therefore asks the active screen directly (`confirmLeave`), where
   Angular's Logout tried to navigate and checked the result.
 
 ---
@@ -738,7 +764,7 @@ A few things specific to this conversion:
 | `ngOnInit` / `ngOnDestroy` | `useEffect(fn, [])` / its clean-up |
 | `viewChild()` | `useRef()` + `ref`; `useImperativeHandle` for a component |
 | `inject()` / providers | context + `useContext()`; custom hooks |
-| service with signals | external store + `useSyncExternalStore()` |
+| service with signals | a Zustand store + `useStore()` (or `useSyncExternalStore()`) |
 | pipe | function call |
 | directive | custom hook, or a wrapping component |
 | `@if` / `@for` / `@switch` | `&&` / `?:` / `.map()` / a function |

@@ -6,13 +6,8 @@ import './App.css';
 import { WORKSPACES } from './app.routes';
 import { useAuth, useServices } from './core/services/app-services';
 import { hasAnyRole } from './core/services/auth.service';
-import { LeaveGuardProvider, useConfirmLeave } from './core/services/leave-guard';
-import {
-  ToolbarGroup,
-  ToolbarProvider,
-  toolbarActions,
-  useToolbarGroups,
-} from './core/services/toolbar';
+import { confirmLeave } from './core/services/leave-guard';
+import { ToolbarGroup, toolbarActions, useToolbarGroups } from './core/services/toolbar';
 import { FrameworkMark } from './core/FrameworkMark';
 import { Quinn } from './quinn/Quinn';
 
@@ -22,25 +17,17 @@ import { Quinn } from './quinn/Quinn';
  * Port of the Angular client's `app.ts` + `app.html` (and before them of
  * `TempHire/Views/ShellView.Wpf.xaml` + `ViewModels/ShellViewModel.cs`).
  *
- * `App` only provides the contexts its children share - the toolbar's groups and the leave guard -
- * and `Shell` renders.  Two components rather than one because a component cannot read a context it
- * provides itself: `useToolbarGroups()` must be called *below* `<ToolbarProvider>`.
+ * It reads what the screens contribute - their toolbar groups, their "may I leave?" question - from
+ * module-level stores (`toolbar.tsx`, `leave-guard.tsx`), so nothing has to wrap it.
  */
 export function App() {
-  return (
-    <ToolbarProvider>
-      <LeaveGuardProvider>
-        <Shell />
-      </LeaveGuardProvider>
-    </ToolbarProvider>
-  );
-}
+  // Memoized by the React Compiler: it renders from the session and the toolbar groups, immutable
+  // snapshots from stores (README, "The React Compiler").
+  'use memo';
 
-function Shell() {
   const { auth } = useServices();
   const session = useAuth();
   const navigate = useNavigate();
-  const confirmLeave = useConfirmLeave();
   const screenGroups = useToolbarGroups();
 
   /**

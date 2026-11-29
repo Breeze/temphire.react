@@ -1,7 +1,8 @@
 import { ActionIcon, Textarea } from '@mantine/core';
 import { IconHourglass, IconSend, IconX } from '@tabler/icons-react';
-import { MouseEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { MouseEvent, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { useStore } from 'zustand';
 
 import { useAuth, useServices } from '../core/services/app-services';
 import { renderAnswer } from './markdown';
@@ -33,13 +34,13 @@ export function Quinn() {
   'use memo';
 
   const { auth, events } = useServices();
-  const session = useAuth();
+  const tenantName = useAuth((session) => session.tenantName);
   const navigate = useNavigate();
   const routerLocation = useLocation();
 
   // One conversation for the life of this component; see `QuinnConversation`.
   const [conversation] = useState(() => new QuinnConversation(auth.getState, events));
-  const quinn = useSyncExternalStore(conversation.subscribe, conversation.getState);
+  const quinn = useStore(conversation.store);
 
   const [question, setQuestion] = useState('');
   const messageList = useRef<HTMLDivElement>(null);
@@ -159,7 +160,7 @@ export function Quinn() {
           <div className="quinn-pane__title">
             <strong>Quinn</strong>
             <span>
-              {session.tenantName ?? quinn.info?.companyName ?? 'TempHire'}
+              {tenantName ?? quinn.info?.companyName ?? 'TempHire'}
               {quinn.info && ` · ${quinn.info.model}`}
             </span>
           </div>

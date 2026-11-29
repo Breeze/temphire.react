@@ -1,6 +1,7 @@
+import { StoreApi, createStore } from 'zustand/vanilla';
+
 import { environment } from '../../environments/environment';
 import { HttpError, apiRequest, getJson } from '../core/services/api-fetch';
-import { ChangeNotifier } from '../core/services/change-notifier';
 import { describe } from '../core/services/error-handler';
 import type { EventAggregator } from '../core/services/event-aggregator';
 import { QuotaBlock, UsageDto, quotaBlock, quotaBlockMessage } from '../usage/usage.model';
@@ -131,7 +132,7 @@ export function exampleQuestions(canEditStaffing: boolean, canReadStaffing: bool
   return canEditStaffing ? EDITOR_QUESTIONS : canReadStaffing ? READER_QUESTIONS : NO_ROLE_QUESTIONS;
 }
 
-/** What the pane shows: one immutable snapshot, replaced on every change (see `ChangeNotifier`). */
+/** What the pane shows: one immutable snapshot, replaced on every change (see `set`). */
 export interface QuinnState {
   readonly messages: readonly QuinnMessage[];
   readonly isOpen: boolean;
@@ -157,15 +158,20 @@ export interface QuinnState {
  * (`providers: [QuinnService]`), so the conversation lived and died with the pane.  Here `Quinn`
  * creates one with `useState(() => new QuinnConversation(...))` - the function form runs once, on
  * the first render, and React keeps the instance for the life of the component - and reads its
- * state with `useSyncExternalStore`.  The shell renders `Quinn` only while someone is signed in, so
+ * state from the conversation's Zustand store with `useStore`.  The shell renders `Quinn` only while someone is signed in, so
  * signing out discards the conversation, as before.
  *
  * The agent runs on the server (`AgentController`).  This sends the conversation so far and adds
  * Quinn's answer; the server keeps no chat state.
  */
-export class QuinnConversation extends ChangeNotifier {
+export class QuinnConversation {
   private nextId = 1;
-  private state: QuinnState = {
+
+  /**
+   * What the pane shows.  A *vanilla* Zustand store - made outside React, by and for this class -
+   * which the pane reads with `useStore`.  Only `set` changes it.
+   */
+  readonly store: StoreApi<QuinnState> = createStore<QuinnState>()(() => ({
     messages: [],
     isOpen: false,
     busy: false,
@@ -174,7 +180,11 @@ export class QuinnConversation extends ChangeNotifier {
     usage: null,
     quotaBlock: null,
     quotaMessage: null,
-  };
+  }));
+
+  private get state(): QuinnState {
+    return this.store.getState();
+  }
 
   /** Whether the usage has been asked for: only once the pane has opened, for users who use Quinn. */
   private usageWanted = false;
@@ -200,9 +210,7 @@ export class QuinnConversation extends ChangeNotifier {
       canReadStaffing: boolean;
     },
     private readonly events: Pick<EventAggregator, 'savedElsewhere'>,
-  ) {
-    super();
-  }
+  ) {}
 
   readonly getState = (): QuinnState => this.state;
 
@@ -481,7 +489,10 @@ export class QuinnConversation extends ChangeNotifier {
     this.change(messageId, (m) => (m.question ? { ...m, question: update(m.question) } : m));
   }
 
-  /** Replaces the snapshot with a changed copy and notifies the pane. */
+  /**
+   * Replaces the snapshot with a changed copy, and works out the parts that follow from the rest
+   * (`thinking`, the quota).  The pane renders again.
+   */
   private set(changes: Partial<QuinnState>): void {
     const next = { ...this.state, ...changes };
     next.thinking =
@@ -492,8 +503,7 @@ export class QuinnConversation extends ChangeNotifier {
     const now = new Date();
     next.quotaBlock = quotaBlock(next.usage ?? undefined, now);
     next.quotaMessage = next.quotaBlock ? quotaBlockMessage(next.quotaBlock, now) : null;
-    this.state = next;
-    this.notify();
+    this.store.setState(next, true);
   }
 
   private add(
