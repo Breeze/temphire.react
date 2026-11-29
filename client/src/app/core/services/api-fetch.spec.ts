@@ -1,4 +1,5 @@
 import { createValidationService } from 'ideablade-validation';
+import { User, UserProfile } from 'oidc-client-ts';
 import { vi } from 'vitest';
 
 import { environment } from '../../../environments/environment';
@@ -10,25 +11,39 @@ import { EventAggregator } from './event-aggregator';
 /**
  * Port of the Angular client's `core/services/auth.interceptor.spec.ts`: the interceptor became
  * `apiFetch`, and `HttpTestingController` became a stand-in for the browser's `fetch`.
+ *
+ * The session is oidc-client-ts's: a signed-in user is a `User` in session storage, under its key
+ * for this authority and client, and renewing goes through the server's discovery document to its
+ * token endpoint.
  */
 describe('apiFetch', () => {
   const resourcesUrl = `${environment.resourceMgtApiRoot}/StaffingResources`;
-  const tokenUrl = `${environment.authority || window.location.origin}/connect/token`;
+  const authority = environment.authority || window.location.origin;
+  const discoveryUrl = `${authority}/.well-known/openid-configuration`;
+  const tokenUrl = `${authority}/connect/token`;
+  const userKey = `oidc.user:${authority}:temphire-spa`;
 
   let fetchMock: ReturnType<typeof vi.fn>;
 
-  /** Signs in with stored tokens whose access token expires in `expiresInMs`. */
-  function setUp(expiresInMs: number | null) {
+  /** The user oidc-client-ts has stored, or null. */
+  const storedUser = () => {
+    const stored = sessionStorage.getItem(userKey);
+    return stored ? (JSON.parse(stored) as { access_token: string; refresh_token?: string }) : null;
+  };
+
+  /** Signs in with an access token that expires in `expiresInSeconds`, or signs out (null). */
+  function setUp(expiresInSeconds: number | null) {
     sessionStorage.clear();
-    if (expiresInMs !== null) {
-      sessionStorage.setItem(
-        'temphire.tokens',
-        JSON.stringify({
-          accessToken: 'access-1',
-          refreshToken: 'refresh-1',
-          expiresAt: Date.now() + expiresInMs,
-        }),
-      );
+    if (expiresInSeconds !== null) {
+      const user = new User({
+        access_token: 'access-1',
+        refresh_token: 'refresh-1',
+        token_type: 'Bearer',
+        scope: 'staffing offline_access',
+        profile: {} as UserProfile,
+        expires_at: Math.floor(Date.now() / 1000) + expiresInSeconds,
+      });
+      sessionStorage.setItem(userKey, user.toStorageString());
     }
 
     const validation = createValidationService();
@@ -55,7 +70,7 @@ describe('apiFetch', () => {
   });
 
   it('attaches the access token', async () => {
-    setUp(30 * 60_000);
+    setUp(30 * 60);
 
     await apiFetch(resourcesUrl);
 
@@ -63,7 +78,7 @@ describe('apiFetch', () => {
   });
 
   it('sends no cookies, even when asked to', async () => {
-    setUp(30 * 60_000);
+    setUp(30 * 60);
 
     // Breeze asks for `credentials: 'include'`; the token is all the server needs.
     await apiFetch(resourcesUrl, { credentials: 'include' });
@@ -72,19 +87,28 @@ describe('apiFetch', () => {
   });
 
   it('renews an access token about to expire, once for requests made together', async () => {
-    setUp(10_000);
-    fetchMock.mockImplementation(async (url: string) =>
-      url === tokenUrl
-        ? Response.json({ access_token: 'access-2', refresh_token: 'refresh-2', expires_in: 1800 })
-        : new Response('[]'),
-    );
+    setUp(10);
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === discoveryUrl) {
+        return Response.json({ issuer: `${authority}/`, token_endpoint: tokenUrl });
+      }
+      if (url === tokenUrl) {
+        return Response.json({
+          access_token: 'access-2',
+          refresh_token: 'refresh-2',
+          token_type: 'Bearer',
+          expires_in: 1800,
+        });
+      }
+      return new Response('[]');
+    });
 
     await Promise.all([apiFetch(resourcesUrl), apiFetch(`${resourcesUrl}?second`)]);
 
-    // One refresh, without a bearer token: it goes to the authorization server.
+    // One refresh grant, without a bearer token: oidc-client-ts sends it, not `apiFetch`.
     const refreshes = fetchMock.mock.calls.filter(([url]) => url === tokenUrl);
     expect(refreshes).toHaveLength(1);
-    const body = (refreshes[0][1] as RequestInit).body!.toString();
+    const body = String((refreshes[0][1] as RequestInit).body);
     expect(body).toContain('grant_type=refresh_token');
     expect(body).toContain('refresh_token=refresh-1');
     expect(new Headers((refreshes[0][1] as RequestInit).headers).has('Authorization')).toBe(false);
@@ -92,23 +116,24 @@ describe('apiFetch', () => {
     const requests = fetchMock.mock.calls
       .map((call, index) => [call[0], index] as const)
       .filter(([url]) => String(url).startsWith(resourcesUrl));
+    expect(requests).toHaveLength(2);
     for (const [, index] of requests) {
       expect(authorization(index)).toBe('Bearer access-2');
     }
 
     // The server rotated the refresh token; the next renewal must use the new one.
-    expect(JSON.parse(sessionStorage.getItem('temphire.tokens')!).refreshToken).toBe('refresh-2');
+    expect(storedUser()?.refresh_token).toBe('refresh-2');
   });
 
   it('signs in again when the server rejects the token', async () => {
-    const { signIn } = setUp(30 * 60_000);
+    const { signIn } = setUp(30 * 60);
     fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
 
     const response = await apiFetch(resourcesUrl);
 
     expect(response.status).toBe(401);
     expect(signIn).toHaveBeenCalledTimes(1);
-    expect(sessionStorage.getItem('temphire.tokens')).toBeNull();
+    await vi.waitFor(() => expect(storedUser()).toBeNull());
   });
 
   it('does not start a sign-in for a 401 to a request that carried no token', async () => {

@@ -8,20 +8,20 @@
  * chat.  It does what the interceptor did:
  *
  *  - attaches the access token, renewed first when it is about to expire;
- *  - leaves requests to the authorization server itself (`/connect/token`) alone: they are how the
- *    app gets a token;
  *  - on a 401 for a request that carried a token, forgets the session and signs in again.
  *
  * Only 401 means "your token is no good".  403 must NOT be treated as an auth failure: Breeze's
  * `EntityErrorsException` defaults to 403, so every save that fails server-side validation arrives
  * as a 403 with an `EntityErrors` payload.  Signing out on that would throw away the user's pending
  * edits instead of showing them what to fix.
+ *
+ * The requests to the authorization server itself - redeeming a code, renewing a token - don't go
+ * through here: oidc-client-ts makes them (see `AuthService`).
  */
 
 /** What `apiFetch` needs from the session; `AuthService` provides it (see `app-services.tsx`). */
 export interface TokenSource {
   accessToken(): Promise<string | null>;
-  isAuthorizationServerRequest(url: string): boolean;
   clearSession(): void;
   signIn(returnUrl?: string): Promise<void>;
 }
@@ -35,7 +35,6 @@ export function setTokenSource(source: TokenSource | null): void {
 
 /** `fetch`, with the access token attached; see the file comment. */
 export async function apiFetch(input: RequestInfo | URL, request: RequestInit = {}): Promise<Response> {
-  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   const tokens = tokenSource;
 
   // No cookies on cross-origin requests.  The app proves who it is with the bearer token, never
@@ -44,7 +43,7 @@ export async function apiFetch(input: RequestInfo | URL, request: RequestInit = 
   // credentials either, which is why the Angular client never met this.
   const init: RequestInit = { ...request, credentials: 'same-origin' };
 
-  if (!tokens || tokens.isAuthorizationServerRequest(url)) {
+  if (!tokens) {
     return fetch(input, init);
   }
 
