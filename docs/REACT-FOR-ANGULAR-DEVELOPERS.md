@@ -308,7 +308,8 @@ The dependency array decides when it runs: after the first render, and again whe
 value changed since the previous render. `[]` means "once, after the first render" - the closest
 thing to `ngOnInit`, with the clean-up as `ngOnDestroy`.
 
-From Quinn's pane - Escape closes it, the counterpart of Angular's `host` listener:
+For example, closing Quinn's pane on Escape - the counterpart of Angular's `host` listener - is an
+effect that adds a listener and returns the function that removes it:
 
 ```tsx
 useEffect(() => {
@@ -317,6 +318,11 @@ useEffect(() => {
   return () => document.removeEventListener('keydown', onKeyDown);
 }, [conversation]);
 ```
+
+Effects like this one are common enough that libraries package them. Quinn's pane uses Mantine's
+hooks instead of writing them: `useWindowEvent('keydown', ...)` for this listener, `useInterval` for
+its budget countdown; and the address field uses `useDebouncedValue` for its pause in the typing.
+Look for such a hook before writing the effect yourself.
 
 Four things that trip up Angular developers:
 
