@@ -225,6 +225,32 @@ describe('QuinnConversation', () => {
       expect(quinn.getState().messages.filter((m) => m.role === 'user')).toEqual([]);
     });
   });
+
+  // Quinn takes the date in the user's time zone as today.  It is read for each question, as the
+  // user may have travelled since the last one.
+  it('sends the time zone the user is in with each question', async () => {
+    const zone = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions');
+    const sent: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        sent.push(JSON.parse(init.body as string).timeZone);
+        return new Response(stream({ type: 'text', content: 'Nobody.' }, { type: 'done' }));
+      }),
+    );
+
+    try {
+      for (const timeZone of ['America/Los_Angeles', 'Pacific/Auckland']) {
+        zone.mockReturnValue({ timeZone } as Intl.ResolvedDateTimeFormatOptions);
+        await quinn.ask('Who started this month?');
+      }
+    } finally {
+      zone.mockRestore();
+    }
+
+    expect(sent).toEqual(['America/Los_Angeles', 'Pacific/Auckland']);
+  });
+
   describe('questions from a tool', () => {
     const choices = [
       { value: 'home', label: 'Home Address: 1 Main St, Seattle, WA 98101' },
@@ -370,7 +396,7 @@ describe('QuinnConversation', () => {
       vi.stubGlobal(
         'fetch',
         vi.fn(async (_url: string, init: RequestInit) => {
-          sent = JSON.parse(init.body as string);
+          sent = JSON.parse(init.body as string).messages;
           return new Response(
             stream({ type: 'text', content: 'You are welcome.' }, { type: 'done' }),
           );
@@ -378,13 +404,11 @@ describe('QuinnConversation', () => {
       );
       await quinn.ask('Thanks');
 
-      expect(sent).toEqual({
-        messages: [
-          { role: 'user', content: "Change Ann Lee's address to 12 Elm St, Tacoma" },
-          { role: 'assistant', content: 'Nothing was changed.' },
-          { role: 'user', content: 'Thanks' },
-        ],
-      });
+      expect(sent).toEqual([
+        { role: 'user', content: "Change Ann Lee's address to 12 Elm St, Tacoma" },
+        { role: 'assistant', content: 'Nothing was changed.' },
+        { role: 'user', content: 'Thanks' },
+      ]);
     });
   });
   describe('changes a tool saved', () => {
@@ -429,7 +453,7 @@ describe('QuinnConversation', () => {
       vi.stubGlobal(
         'fetch',
         vi.fn(async (_url: string, init: RequestInit) => {
-          sent = JSON.parse(init.body as string);
+          sent = JSON.parse(init.body as string).messages;
           return new Response(
             stream({ type: 'text', content: 'You are welcome.' }, { type: 'done' }),
           );
@@ -437,13 +461,11 @@ describe('QuinnConversation', () => {
       );
       await quinn.ask('Thanks');
 
-      expect(sent).toEqual({
-        messages: [
-          { role: 'user', content: "Change Nancy's address" },
-          { role: 'assistant', content: 'Let me do that.Done.', saved: [change.summary] },
-          { role: 'user', content: 'Thanks' },
-        ],
-      });
+      expect(sent).toEqual([
+        { role: 'user', content: "Change Nancy's address" },
+        { role: 'assistant', content: 'Let me do that.Done.', saved: [change.summary] },
+        { role: 'user', content: 'Thanks' },
+      ]);
     });
   });
 });

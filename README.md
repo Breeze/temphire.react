@@ -203,6 +203,10 @@ open them in Resource Management. Quinn runs in the server, which exposes the da
 at `/mcp`; it calls the tools with your own access token, so it sees only your company's data, and
 only if your role allows.
 
+Quinn's "today" is the user's date: each question also sends the browser's time zone (`timeZone`,
+such as `America/Los_Angeles`), and the server works out the date there. See
+[Dates](https://github.com/Breeze/temphire.server#dates) in the server's README.
+
 An **editor** can also ask Quinn to change an existing address or phone number of a staffing
 resource, an experiment in letting Quinn change data.  If the person has several addresses or
 phone numbers, or the address service finds several matches, the pane shows them as radio buttons
