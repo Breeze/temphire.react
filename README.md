@@ -481,14 +481,18 @@ The server's other settings are in [its README](https://github.com/Breeze/temphi
 
 - **The main bundle is large**: about 740 kB, 230 kB compressed - React, Mantine and Breeze - and
   Vite warns about it. The pages themselves load as separate chunks.
-- **No end-to-end tests.** There are unit tests on both tiers: over 100 in the client (Vitest and
-  React Testing Library) and over 60 on the server.  The client's cover:
-  - the services: the sign-in guard, the API fetch, the dialogs, the error handler,
-    the save handler and the staffing resource repository;
+- **No end-to-end tests.** There are unit tests on both tiers: about 180 in the client (Vitest and
+  React Testing Library) and about 300 on the server.  The client's cover:
+  - the shell and its toolbar, and asking before leaving a page;
+  - the services: the sign-in guard and token handling, the API fetch, the dialogs, the error
+    handler, the save handler and the staffing resource repository;
+  - a server that can't be reached: the page that says so, and staying signed in;
+  - the data: loading the metadata, the units of work and their manager, dates in different time
+    zones, and what a save and signing out do to cached queries;
   - validation: the server's rules as the client runs them, the field bindings and display names;
-  - Resource Management: the search box, the address list, the tabs' error marks and the "Not
-    saved" message;
-  - Quinn's conversation and links to people, and the usage page.
+  - Resource Management: the search box, the address list, address suggestions, formatting phone
+    numbers, the tabs' error marks and the "Not saved" message;
+  - Quinn's pane, conversation, a tool's questions and links to people, and the usage page.
 
   The server's are listed in [its README](https://github.com/Breeze/temphire.server#tests).  The
   screens themselves were checked by hand in a browser.
