@@ -376,10 +376,14 @@ export class QuinnConversation {
         .filter((m) => !m.intro && !m.question && m.role !== 'error')
         .map(({ role, content, saved }) => (saved ? { role, content, saved } : { role, content }));
 
+      // The server works out the user's date today from it, for Quinn.  Read for each question, as
+      // the user may have travelled.
+      const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+
       const response = await apiRequest(`${environment.agentApiRoot}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: conversation }),
+        body: JSON.stringify({ messages: conversation, timeZone }),
       });
 
       const reader = response.body!.getReader();
