@@ -47,6 +47,7 @@ unchanged apart from a first line naming where it came from.
 | `app/app.css` | `app/App.css` | `:host` becomes `.app` |
 | `app/app.routes.ts` | `app/app.routes.tsx` | Guards become loaders; `loadComponent` becomes `lazy`; `canDeactivate` moves into the page (`useLeaveGuard`) |
 | `app/auth-callback/auth-callback.component.ts` | `app/auth-callback/AuthCallback.tsx` + `.css` | Redeems the code once even when StrictMode runs the effect twice |
+| `app/server-unreachable/server-unreachable.component.ts` | `app/server-unreachable/ServerUnreachable.tsx` + `.css` | A route the guards redirect to becomes the routes' `errorElement`; Try again runs the loaders again (`useRevalidator`) instead of navigating |
 | `app/home/home.component.ts` | `app/home/Home.tsx` + `Home.css` | |
 | - | `app/core/ErrorBoundary.tsx` | New: catches render errors, which Angular's `ErrorHandler` covered |
 
@@ -57,6 +58,7 @@ unchanged apart from a first line naming where it came from.
 | `core/services/auth.service.ts` | `core/services/auth.service.ts` | The OAuth protocol (PKCE, the `state` check, redeeming the code, renewing, signing out) is oidc-client-ts's `UserManager` instead of hand-written code; signals become an `AuthState` snapshot in a Zustand store (`store`), read with `useAuth()` |
 | `core/services/auth.interceptor.ts` | `core/services/api-fetch.ts` | A `fetch` wrapper shared with Breeze; also sends no cookies |
 | `core/services/auth.guard.ts` | `core/services/auth.guard.ts` | Route loaders |
+| `core/services/server-unreachable.ts` | `core/services/server-unreachable.ts` | The same, for `fetch` errors instead of `HttpErrorResponse` |
 | `core/services/entity-manager-provider.ts` | `core/services/entity-manager-provider.ts` | `@Injectable` and `HttpClient` removed |
 | `core/services/unit-of-work.ts` | `core/services/unit-of-work.ts` | The `changes` signal becomes a version number and `subscribe` (`ChangeNotifier`): Breeze entities change in place, so not a Zustand store |
 | `core/services/unit-of-work-manager.ts` | `core/services/unit-of-work-manager.ts` | `UnitOfWorkManager<T>`, as in Angular: it subscribes to the save and sign-out events (`onSaved`, `onLoggedOut`) where Angular reads their signals in an `effect` |

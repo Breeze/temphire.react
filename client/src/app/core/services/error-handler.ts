@@ -2,6 +2,7 @@ import { notifications } from '@mantine/notifications';
 import { isConcurrencyError } from 'breeze-client';
 
 import { HttpError } from './api-fetch';
+import { SERVER_UNREACHABLE, isServerUnreachable } from './server-unreachable';
 
 /** Shape of the payload Breeze's `GlobalExceptionFilter` sends for an `EntityErrorsException`. */
 interface BreezeEntityErrors {
@@ -60,6 +61,11 @@ export function describe(error: unknown): { summary: string; detail: string } {
 
   if (isConcurrencyError(unwrapped)) {
     return CONCURRENCY_CONFLICT;
+  }
+
+  // No answer at all, for which the browser's own message is only technical.
+  if (isServerUnreachable(unwrapped)) {
+    return SERVER_UNREACHABLE;
   }
 
   // A request made with `apiRequest` that failed: the body is the server's answer, as text.

@@ -19,7 +19,9 @@ import { hasAnyRole } from './auth.service';
  *    they asked for;
  *  - after a browser refresh, the tokens survive in session storage but the Breeze caches do not,
  *    and `restoreSession()` rebuilds them before the route renders;
- *  - a signed-in user without one of a route's roles goes to Home, with a short message.
+ *  - a signed-in user without one of a route's roles goes to Home, with a short message;
+ *  - when the server can't be reached, a page says so.  Nothing here does that: the loader rejects,
+ *    and React Router shows the routes' `errorElement` in place of the page (`RouteError`).
  *
  * This only decides what the client shows.  The server enforces the same roles on the data itself.
  */

@@ -142,6 +142,12 @@ explains each point.
 - **Routing.** React Router loaders check the session and the roles before a page renders - what
   Angular's guards did - and `useBlocker` asks before leaving Resource Management with unsaved
   edits.
+- **When the server can't be reached**, the loaders fail, and the routes' `errorElement`
+  (`RouteError`, in `server-unreachable/`) shows a page that says so in place of the one the user
+  asked for.  The address stays the same, so reloading the browser tries again, as the page's Try
+  again button does (`useRevalidator`).  The tokens are kept: only an answer from the server ends a
+  session, so an outage doesn't sign anyone out.  `isServerUnreachable` recognizes such a failure as
+  `fetch`, Breeze and oidc-client-ts report it, and `showError` uses it too.
 - **Dialogs** are promise-returning functions (`openDialog`, `confirm`, ...) over Mantine's modals.
   They resolve with what the user chose: a message box with its button (`'ok'`, `'cancel'`, ...), a
   dialog with its result or `undefined`.  Cancelling is an answer, not an error.
@@ -454,6 +460,7 @@ temphire.react/
             │   ├── validation/     # the Entity* inputs, the client validation metadata
             │   └── theme/          # the Mantine theme
             ├── auth-callback/      # where sign-in returns to
+            ├── server-unreachable/ # shown in place of a page when the server can't be reached
             ├── home/
             ├── resource-mgt/       # the workspace, its search, detail, dialogs and sections
             ├── quinn/              # the chat pane
