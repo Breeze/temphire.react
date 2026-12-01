@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 
 import { HttpError } from './api-fetch';
 import { CONCURRENCY_CONFLICT, describe as describeError, showError } from './error-handler';
+import { SERVER_UNREACHABLE } from './server-unreachable';
 
 /** Port of the Angular client's `core/services/error-handler.service.spec.ts`. */
 describe('showError', () => {
@@ -39,6 +40,10 @@ describe('showError', () => {
 });
 
 describe('describe', () => {
+  it("says that the server can't be reached, not the browser's technical message", () => {
+    expect(describeError(new TypeError('Failed to fetch'))).toEqual(SERVER_UNREACHABLE);
+  });
+
   it("reads the server's validation messages from a failed save", () => {
     const body = JSON.stringify({
       EntityErrors: [

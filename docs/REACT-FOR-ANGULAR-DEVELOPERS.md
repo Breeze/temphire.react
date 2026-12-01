@@ -506,6 +506,7 @@ React Router's data router is close to Angular's router in shape. From `app.rout
 | `<router-outlet />` | `<Outlet />` |
 | `loadComponent: () => import(...)` | `lazy: () => import(...)` |
 | `canActivate: [authGuard]` | `loader` - runs before the route renders; returns `redirect(...)` to send the user elsewhere |
+| a guard that returns a `RedirectCommand` with `skipLocationChange`, to show another page at the same address | a loader that throws, and an `errorElement` on the route or one above it (`RouteError`); `useRevalidator()` runs the loaders again |
 | `canDeactivate: [pendingChangesGuard]` | `useBlocker` inside the component (see `leave-guard.tsx`) |
 | `inject(Router).navigate([...])` | `const navigate = useNavigate(); navigate('/home')` |
 | `routerLink="/resourcemgt"` | `<Link to="/resourcemgt">` |

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 
 import { useServices } from '../core/services/app-services';
 import { AuthService } from '../core/services/auth.service';
+import { SERVER_UNREACHABLE, isServerUnreachable } from '../core/services/server-unreachable';
 import './AuthCallback.css';
 
 /**
@@ -58,7 +59,13 @@ export function AuthCallback() {
       },
       (failure: unknown) => {
         if (!cancelled) {
-          setError(failure instanceof Error ? failure.message : 'The sign-in failed.');
+          setError(
+            isServerUnreachable(failure)
+              ? SERVER_UNREACHABLE.detail
+              : failure instanceof Error
+                ? failure.message
+                : 'The sign-in failed.',
+          );
         }
       },
     );

@@ -6,6 +6,7 @@ import { TokenSource, getJson } from './api-fetch';
 import { EntityManagerProvider } from './entity-manager-provider';
 import { Roles } from './roles';
 import { EventAggregator } from './event-aggregator';
+import { isServerUnreachable } from './server-unreachable';
 
 /** `GET api/account/me`: who the access token belongs to. */
 interface UserInfo {
@@ -139,14 +140,24 @@ export class AuthService implements TokenSource {
    * the browser straight back without showing the page.
    */
   signIn(returnUrl = '/home'): Promise<void> {
-    this.signingIn ??= this.userManager
-      .signinRedirect({ state: { returnUrl } satisfies SignInState })
-      .catch((error: unknown) => {
-        // The browser didn't leave (the server is unreachable, say): let the next call try again.
-        this.signingIn = null;
-        throw error;
-      });
+    this.signingIn ??= this.startSignIn(returnUrl).catch((error: unknown) => {
+      // The browser didn't leave (the server is unreachable, say): let the next call try again.
+      this.signingIn = null;
+      throw error;
+    });
     return this.signingIn;
+  }
+
+  /**
+   * Gets the server's discovery document before `signinRedirect`, which needs it, so that an
+   * unreachable server is found out here.  When `signinRedirect` fails, oidc-client-ts calls
+   * `window.stop()`, which cancels everything the page is still loading, such as a page's
+   * lazy-loaded code.  That then fails as well, and can hide the real problem.  Not an extra
+   * request: the library keeps the document.
+   */
+  private async startSignIn(returnUrl: string): Promise<void> {
+    await this.userManager.metadataService.getMetadata();
+    await this.userManager.signinRedirect({ state: { returnUrl } satisfies SignInState });
   }
 
   /**
@@ -158,6 +169,10 @@ export class AuthService implements TokenSource {
     try {
       session = await this.userManager.signinRedirectCallback(url);
     } catch (error) {
+      if (isServerUnreachable(error)) {
+        throw error;
+      }
+
       // An error from the server (its `error_description`), or a callback this tab didn't start.
       const description = (error as { error_description?: string }).error_description;
       throw new Error(description ?? 'The sign-in could not be completed. Please sign in again.', {
@@ -179,7 +194,9 @@ export class AuthService implements TokenSource {
 
   /**
    * The access token for a request, renewed first if it is about to expire.  Null when signed out,
-   * or when the refresh token is no longer accepted (the user then has to sign in again).
+   * or when the refresh token is no longer accepted (the user then has to sign in again).  Rejects
+   * when it can't be renewed because the server can't be reached: the refresh token may still be
+   * good, so it is kept for the next request.
    */
   async accessToken(): Promise<string | null> {
     this.session ??= await this.userManager.getUser();
@@ -200,7 +217,11 @@ export class AuthService implements TokenSource {
         this.session = renewed;
         return renewed?.access_token ?? null;
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        if (isServerUnreachable(error)) {
+          throw error;
+        }
+
         this.clearSession();
         return null;
       })
@@ -221,6 +242,9 @@ export class AuthService implements TokenSource {
   /**
    * Makes sure the app is ready for a signed-in user: after `completeSignIn`, and after a browser
    * refresh, when the tokens are still in session storage but the in-memory EntityManagers are gone.
+   *
+   * False when the user has to sign in.  Rejects when the server can't be reached: that says
+   * nothing about the tokens, so they stay in session storage, for the next call to restore.
    */
   async restoreSession(): Promise<boolean> {
     this.session ??= await this.userManager.getUser();
@@ -237,7 +261,14 @@ export class AuthService implements TokenSource {
       this.update();
       await this.emProvider.prepare();
       return true;
-    } catch {
+    } catch (error) {
+      if (isServerUnreachable(error)) {
+        // Not signed in until it is restored, or the shell would show its toolbar and Quinn.
+        this.resetSession();
+        this.update();
+        throw error;
+      }
+
       this.clearSession();
       return false;
     }
@@ -246,11 +277,16 @@ export class AuthService implements TokenSource {
   /** Forgets the tokens and everything loaded with them, without leaving the page. */
   clearSession(): void {
     void this.userManager.removeUser();
+    this.resetSession();
+    this.events.loggedOut();
+    this.update();
+  }
+
+  /** Forgets the session in memory.  Tokens in session storage stay. */
+  private resetSession(): void {
     this.session = null;
     this.user = null;
-    this.events.loggedOut();
     this.emProvider.reset();
-    this.update();
   }
 
   /** Replaces the state; the components that read the parts that changed render again. */
