@@ -82,7 +82,8 @@ export function ResourceMgt() {
   const search = useRef<ResourceSearchHandle>(null);
 
   // Re-render whenever an entity in the active unit of work changes - an edit, a save, a delete, a
-  // new validation error - so that `canSave` and the detail below are worked out afresh.
+  // new validation error - so that the commands' availability and the detail below are worked out
+  // afresh.
   useUnitOfWork(unitOfWork);
 
   /**

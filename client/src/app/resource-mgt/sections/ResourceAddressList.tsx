@@ -29,8 +29,8 @@ export function ResourceAddressList({ staffingResource, readOnly, unitOfWork }: 
   /**
    * The resource's "at least one address" rule, when it is broken.  It is a rule of the validation
    * metadata about the whole resource, so no field shows it.  It comes from the continuous
-   * validation of the route's unit of work, which the Save button reacts to too (`ResourceMgt`):
-   * the route's validation service shares it.
+   * validation of the route's unit of work, which the tab marks use too (`ResourceDetail`): the
+   * route's validation service shares it.
    */
   const validation = useEntityStoreValidation();
   // On a new resource, the rule is broken from the start: it shows once the user breaks it again
