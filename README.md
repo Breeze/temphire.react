@@ -235,6 +235,16 @@ The `Agent` section of `server/TempHire.Server/appsettings.json` picks the model
   key and stores it in the server's user secrets, never in `appsettings.json`. `-UseOllama`
   switches back.
 
+**How good Quinn's answers are depends on the model.**  The default, `qwen3:4b-instruct` through
+Ollama, is free and local, and fine for trying out questions, but it misses things that Claude gets
+right, and it is poor at changing addresses and phone numbers: it loses track of the steps, and has
+said a change was saved when it wasn't.  Nothing is saved without the user's Confirm, so the data
+stays safe, but trust the pane and the refreshed record, not Quinn's words.  Claude gives much
+better answers.  If the hardware supports it, Ollama has larger and better models (such as
+`qwen3:8b` or `qwen3:14b`) that should give better results; the model is a setting in the server's
+configuration, `Agent:Ollama:Model`.  See
+[Ollama or Claude](https://github.com/Breeze/temphire.server#ollama-or-claude).
+
 **Budgets.**  Answers from a paid model cost money, so the server gives each user and each company a
 budget in dollars per day, week and month, for each model: as shipped, $0.50 a day per user and $10
 a month per company for Claude (about 38 and 770 questions); Ollama is free and unlimited.
