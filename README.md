@@ -106,9 +106,14 @@ two share the server's user secrets, so a Claude API key stored for one is used 
 ```
 cd client
 npm run build:server     # builds into ../server/TempHire.Server/wwwroot
+cd ../server/TempHire.Server
+dotnet run -- --environment Production
 ```
 
-The server then serves the app itself at `http://localhost:5100`.
+The server then serves the app itself at `http://localhost:5100`.  The `--` hands `--environment`
+to the server: `dotnet run` has an `--environment` option of its own, which only sets an environment
+variable, so without it the launch profile's `Development` stays: the sign-in page lists the sample
+users, errors carry stack traces and Swagger UI runs.
 
 ### Tests and checks
 
