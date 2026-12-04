@@ -45,8 +45,10 @@ side by side.
   Express), or any SQL Server - see the server's
   [prerequisites](https://github.com/Breeze/temphire.server#prerequisites)
 - For Quinn: [Ollama](https://ollama.com) with `qwen3:4b-instruct` (the default), or an Anthropic
-  API key for Claude - see [Quinn](#quinn).  Ollama needs an NVIDIA GPU with at least 4 GB of
-  video memory for the default model; without a GPU it runs on the processor, which is slow
+  API key for Claude - see [Quinn](#quinn).  Ollama needs a GPU with at least 4 GB of video
+  memory for the default model: an NVIDIA card, some AMD cards, or Apple Silicon on a Mac.
+  Without one it runs on the processor, which is slow.  Even with a GPU it answers nowhere near as
+  fast as Claude, though the more powerful the GPU, the faster it is
 
 ## Running it
 
