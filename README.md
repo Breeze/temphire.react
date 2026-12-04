@@ -47,7 +47,8 @@ side by side.
 - For Quinn: [Ollama](https://ollama.com) with `qwen3:4b-instruct` (the default), or an Anthropic
   API key for Claude - see [Quinn](#quinn).  Ollama needs a GPU with at least 4 GB of video
   memory for the default model: an NVIDIA card, some AMD cards, or Apple Silicon on a Mac.
-  Without one it runs on the processor, which is slow
+  Without one it runs on the processor, which is slow.  Even with a GPU it answers nowhere near as
+  fast as Claude, though the more powerful the GPU, the faster it is
 
 ## Running it
 
