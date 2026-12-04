@@ -107,13 +107,19 @@ two share the server's user secrets, so a Claude API key stored for one is used 
 cd client
 npm run build:server     # builds into ../server/TempHire.Server/wwwroot
 cd ../server/TempHire.Server
-dotnet run -- --environment Production
+dotnet run -- --environment Production --urls "https://localhost:5101;http://localhost:5100"
 ```
 
-The server then serves the app itself at `http://localhost:5100`.  The `--` hands `--environment`
+The server then serves the app itself at `https://localhost:5101`.  The `--` hands `--environment`
 to the server: `dotnet run` has an `--environment` option of its own, which only sets an environment
 variable, so without it the launch profile's `Development` stays: the sign-in page lists the sample
 users, errors carry stack traces and Swagger UI runs.
+
+Outside Development the server needs two certificates for its OAuth tokens, set through environment
+variables, and serves sign-in over HTTPS only, hence the HTTPS URL next to the HTTP one from
+`server.appsettings.json`.  The server's
+[Running in Production](https://github.com/Breeze/temphire.server#running-in-production) shows how
+to make the certificates and point the server at them.
 
 ### Tests and checks
 
