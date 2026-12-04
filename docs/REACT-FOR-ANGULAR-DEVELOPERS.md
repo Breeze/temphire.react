@@ -639,7 +639,7 @@ TempHire keeps Breeze's model and tells React about the changes:
    section of the detail screen does, and so does each address and phone card (`ResourceAddress`,
    `ResourcePhone`), so a card shows a change made outside it however its list renders; so does
    `ResourceMgt`, whose `canSave` depends on
-   `hasChanges()` and on the continuous validation of the unit of work (`validateEntityStore()`).
+   `hasChanges()`.
 3. **Inputs write straight to the entity** (`EntityFields.tsx`), and the change comes back round
    through the store. The entity stays the single source of truth, as it was with `ngModel`.
 4. **Forms re-validate on every change in the unit of work.** `ValidationForm` listens to the

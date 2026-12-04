@@ -300,7 +300,8 @@ On the client:
   (`useValidationScope(unitOfWork.entityStore)`), whose entity store is the unit of work being
   shown.  It also validates that unit of work continuously (`validateEntityStore()`): every live
   entity against every rule, sync and async, the metadata's and Breeze's, again whenever an entity
-  changes.  The fields, the tab marks and the Save button follow that one result.  Saving goes
+  changes.  The tab marks and the address and phone rules follow that one result.  Save doesn't:
+  it is enabled whenever there are changes.  Saving goes
   through `SaveHandler` (`core/services/save-handler.ts`, `useServices().saveHandler`), which
   every workspace uses: it validates the unit of work again when Save is clicked
   (`validateEntityStoreOneTime`), since the continuous result catches up with an edit a moment
