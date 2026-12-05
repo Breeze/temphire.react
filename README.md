@@ -502,6 +502,24 @@ temphire.react/
 
 The server's other settings are in [its README](https://github.com/Breeze/temphire.server#configuration).
 
+## Working on it with an AI assistant
+
+Changing TempHire, or building an application like it? [IdeaBlade
+docs](https://github.com/Breeze/ideablade-docs), from the same team, is an MCP server that gives AI
+coding assistants such as Claude Code the current documentation and code of Breeze 3, the Breeze
+.NET server, IdeaBlade Validation and TempHire itself, all three repositories. Assistants mostly
+remember Breeze 1.x and 2.x, and nothing of IdeaBlade Validation; with it, they look up the current
+API, and find the TempHire file that already does what they are about to write, as short passages
+with their source and a link.
+
+You run it yourself, in one Docker container, and a Claude Code plugin adds the skill that tells
+Claude to look things up before writing code. The Breeze 3 docs [set it up in three
+steps](https://breeze.github.io/breeze-client-v3/guide/ai-assistants#set-it-up-with-claude-code).
+
+It is not TempHire's own MCP server, which is Quinn's and lets an MCP client work with TempHire's
+data ([using it from Claude
+Code](https://github.com/Breeze/temphire.server#using-temphires-mcp-server-from-claude-code)).
+
 ## Known gaps
 
 - **The main bundle is large**: about 740 kB, 230 kB compressed - React, Mantine and Breeze - and
