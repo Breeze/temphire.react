@@ -119,7 +119,23 @@ Outside Development the server needs two certificates for its OAuth tokens, set 
 variables, and serves sign-in over HTTPS only, hence the HTTPS URL next to the HTTP one from
 `server.appsettings.json`.  The server's
 [Running in Production](https://github.com/Breeze/temphire.server#running-in-production) shows how
-to make the certificates and point the server at them.
+to make the certificates and point the server at them; [Running in Docker](#running-in-docker)
+below is a complete configuration.
+
+### Running in Docker
+
+`Dockerfile` builds one image with the server and the client, and `compose.yaml` runs it next to
+SQL Server, in the Production environment over HTTPS:
+
+```powershell
+.\docker\New-TempHireSecrets.ps1    # passwords and certificates, in ~/.temphire/docker
+docker compose up --build -d        # then https://localhost:8444
+```
+
+It is the Angular version's Docker setup, on port 8444 where that one uses 8443, so both can run
+at once.  The two read the same secrets from `~/.temphire/docker`: if you have run the script in
+temphire.angular, skip it here.  [docker/README.md](docker/README.md) has the details: what the
+script creates, Quinn with Ollama or Claude, the volumes, and what to change for a real deployment.
 
 ### Tests and checks
 
