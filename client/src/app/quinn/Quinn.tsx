@@ -1,12 +1,13 @@
 import { ActionIcon, Textarea } from '@mantine/core';
 import { useInterval, useWindowEvent } from '@mantine/hooks';
 import { IconHourglass, IconSend, IconX } from '@tabler/icons-react';
-import { MouseEvent, useEffect, useRef, useState } from 'react';
+import { KeyboardEvent, MouseEvent, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useStore } from 'zustand';
 
 import { useAuth, useServices } from '../core/services/app-services';
 import { renderAnswer } from './markdown';
+import { PromptHistory } from './prompt-history';
 import './Quinn.css';
 import { QuinnConversation } from './quinn.service';
 import { QuinnLogo } from './QuinnLogo';
@@ -44,6 +45,8 @@ export function Quinn() {
   const quinn = useStore(conversation.store);
 
   const [question, setQuestion] = useState('');
+  // The questions asked so far, brought back with Up and Down (`recallQuestion`).
+  const [history] = useState(() => new PromptHistory());
   const messageList = useRef<HTMLDivElement>(null);
   const questionBox = useRef<HTMLTextAreaElement>(null);
 
@@ -111,7 +114,49 @@ export function Quinn() {
     }
     const text = question;
     setQuestion('');
+    history.reset();
     void conversation.ask(text);
+  }
+
+  /**
+   * Up and Down in the question box bring back earlier questions, as in a shell, so one can be
+   * sent again or changed first.  Only from the first line (Up) or the last line (Down), so the
+   * arrows still move between the lines of a longer question.  Up leaves the cursor at the start
+   * and Down at the end, so pressing the same key again carries on through the history.
+   *
+   * The text goes into the element before the state, with the cursor: React then finds the value
+   * it renders already there and leaves the cursor alone.
+   */
+  function recallQuestion(event: KeyboardEvent<HTMLTextAreaElement>): void {
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing
+    ) {
+      return;
+    }
+    const box = event.currentTarget;
+    const up = event.key === 'ArrowUp';
+    const onEdgeLine = up
+      ? !box.value.slice(0, box.selectionStart).includes('\n')
+      : !box.value.slice(box.selectionEnd).includes('\n');
+    if (!onEdgeLine) {
+      return;
+    }
+
+    const questions = quinn.messages.filter((m) => m.role === 'user').map((m) => m.content);
+    const text = up ? history.older(questions, box.value) : history.newer(questions);
+    if (text === undefined) {
+      return;
+    }
+
+    event.preventDefault();
+    box.value = text;
+    const caret = up ? 0 : text.length;
+    box.setSelectionRange(caret, caret);
+    setQuestion(text);
   }
 
   /** A click on a link in a message: navigate within the app, or open other sites in a new tab. */
@@ -256,12 +301,18 @@ export function Quinn() {
               aria-label="Your question"
               value={question}
               disabled={quinn.busy || blocked}
-              onChange={(event) => setQuestion(event.currentTarget.value)}
+              onChange={(event) => {
+                setQuestion(event.currentTarget.value);
+                // Typing ends a walk through the history: the text typed becomes the new start.
+                history.reset();
+              }}
               onKeyDown={(event) => {
                 // Enter sends; Shift+Enter starts a new line.
                 if (event.key === 'Enter' && !event.shiftKey) {
                   event.preventDefault();
                   send();
+                } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                  recallQuestion(event);
                 }
               }}
             />
