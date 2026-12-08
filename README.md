@@ -237,7 +237,8 @@ A round button in the bottom right corner opens a chat pane with **Quinn**, who 
 about your company's staffing data in plain language. The people Quinn mentions are links that
 open them in Resource Management. Quinn runs in the server, which exposes the data as an MCP server
 at `/mcp`; it calls the tools with your own access token, so it sees only your company's data, and
-only if your role allows.
+only if your role allows.  Up and Down in the question box bring back the questions asked so far,
+as in a shell, to send one again or change it first (`PromptHistory`).
 
 Quinn's "today" is the user's date: each question also sends the browser's time zone (`timeZone`,
 such as `America/Los_Angeles`), and the server works out the date there. See
