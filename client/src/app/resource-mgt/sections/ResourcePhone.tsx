@@ -59,7 +59,7 @@ export function ResourcePhone({
     }
 
     const errors = validationService.validateModelSync(phoneNumber, 'PhoneNumber', {
-      predicate: (_validator, property) => property?.propertyName === 'number',
+      ruleFilter: ({ property }) => property?.propertyName === 'number',
     });
     const formatted = errors.length ? undefined : formatPhoneNumber(phoneNumber.number);
     if (formatted && formatted !== phoneNumber.number) {
