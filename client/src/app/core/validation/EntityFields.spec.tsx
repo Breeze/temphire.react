@@ -149,6 +149,31 @@ describe('entity fields', () => {
     expect(input).toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('shows several errors on a field one per line', () => {
+    const { manager, service } = setUp();
+    const address = manager.createEntity('Address', {
+      id: crypto.randomUUID(),
+      zipcode: '98105-56233',
+    }) as Entity & { zipcode: string };
+    renderWithProviders(
+      <ValidationProvider service={service}>
+        <ValidationForm model={address}>
+          <EntityTextInput entity={address} property="zipcode" aria-label="Zip code" />
+        </ValidationForm>
+      </ValidationProvider>,
+    );
+
+    // The ZIP code rule from the validation metadata, and Breeze's maximum length.
+    const lines = (screen.getByLabelText('Zip code') as HTMLInputElement).title.split('\n');
+    expect(lines).toHaveLength(2);
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('U.S. ZIP code'),
+        expect.stringContaining('10 characters or less'),
+      ]),
+    );
+  });
+
   it("hides a new entity's first errors until the user leaves the field, or tries to save", () => {
     const visibility = new ErrorVisibility({ isNew: breezeIsNew });
     const { city, state } = render(visibility);
