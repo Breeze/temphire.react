@@ -223,8 +223,9 @@ entity generator, as in the Angular version:
 
 ```
 cd client
-npm run model            # export the metadata from the server, then generate
-npm run model:generate   # generate from the checked-in metadata.json only
+npm run model               # export the metadata from the server, generate, then write the display names
+npm run model:generate      # generate from the checked-in metadata.json only
+npm run model:display-names # write display-names.metadata.json for the validation editor only
 ```
 
 See `client/src/app/core/model/README.md` for which parts of those files you may edit.
@@ -414,7 +415,12 @@ that writes the metadata through forms and checks it with the library as you typ
 forms and the code completion in expressions offer: the entities from `client/metadata.json`
 (regenerated with `npm run model`), the list projection in `core/projections/`, and the name
 editor's `ResourceName` (`ResourceNameEditor.tsx`).  A new file in `core/projections/` is picked up
-as soon as it's written.
+as soon as it's written.  `client/display-names.metadata.json` gives the editor the
+properties' display names, so the rules it shows and prints (Print Rules, Export Rules as PDF) name
+fields as the app does.  The app doesn't read it: its display names are set in code, in
+`core/model-display-names.ts`, and `npm run model` writes the file from that code after
+regenerating the entity classes.  After changing a display name there, run
+`npm run model:display-names`; `-- --check` reports whether the file is out of date.
 
 ## The server
 
@@ -496,6 +502,7 @@ temphire.react/
 ├── temphire.ivproj                 # IdeaBlade Validation Editor project (see Editing the rules)
 └── client/
     ├── metadata.json               # Breeze metadata exported from the server
+    ├── display-names.metadata.json # display names for the validation editor (npm run model:display-names)
     ├── vite.config.ts              # build, dev server and tests
     └── src/
         ├── main.tsx                # start-up: providers, Breeze, the router
