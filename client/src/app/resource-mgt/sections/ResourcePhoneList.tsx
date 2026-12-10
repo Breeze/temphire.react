@@ -12,7 +12,8 @@ import './ResourcePhoneList.css';
 
 /**
  * The resource's phone numbers, one card each (`ResourcePhone`), with an Add button above them and
- * the resource's "at least one phone number" rule when it is broken.
+ * the broken rules of the `phoneNumbers` group: "at least one phone number" and
+ * "one phone number per type".
  *
  * Port of the Angular client's `resource-mgt/sections/resource-phone-list.component.ts` (and before
  * it of `StaffingResourcePhoneListViewModel.cs`).
@@ -22,14 +23,17 @@ export function ResourcePhoneList({ staffingResource, readOnly, unitOfWork }: Se
 
   const phoneNumbers = [...staffingResource.phoneNumbers];
 
-  /** The resource's "at least one phone number" rule, when it is broken; see the address list. */
+  /**
+   * The resource's broken rules of the `phoneNumbers` group: "at least one phone number" and "one phone number
+   * per type"; see the address list.
+   */
   const validation = useEntityStoreValidation();
-  // On a new resource, the rule is broken from the start: it shows once the user breaks it again
-  // (deletes the last phone number) or tries to save.  See `ErrorVisibility` in `ResourceMgt`.
+  // On a new resource, "at least one" is broken from the start: it shows once the user breaks it
+  // again (deletes the last phone number) or tries to save.  See `ErrorVisibility` in `ResourceMgt`.
   const ruleErrors = useShownErrors(
     staffingResource,
     (validation?.validationErrors ?? []).filter(
-      (error) => error.model === staffingResource && error.id === 'PHONE_NUMBER_REQUIRED',
+      (error) => error.model === staffingResource && error.group === 'phoneNumbers',
     ),
   );
 
