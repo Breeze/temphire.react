@@ -12,7 +12,7 @@ import './ResourceAddressList.css';
 
 /**
  * The resource's addresses, one card each (`ResourceAddress`), with an Add button above them and
- * the resource's "at least one address" rule when it is broken.
+ * the broken rules of the `addresses` group: "at least one address" and "one address per type".
  *
  * Port of the Angular client's `resource-mgt/sections/resource-address-list.component.ts` (and
  * before it of `StaffingResourceAddressListViewModel.cs`).
@@ -27,18 +27,19 @@ export function ResourceAddressList({ staffingResource, readOnly, unitOfWork }: 
   const addresses = [...staffingResource.addresses];
 
   /**
-   * The resource's "at least one address" rule, when it is broken.  It is a rule of the validation
-   * metadata about the whole resource, so no field shows it.  It comes from the continuous
-   * validation of the route's unit of work, which the tab marks use too (`ResourceDetail`): the
-   * route's validation service shares it.
+   * The resource's broken rules of the validation metadata's `addresses` group: "at least one
+   * address" and "one address per type".  They are rules about the whole resource, so no field
+   * shows them; they show above the cards.  They come from the continuous validation of the route's
+   * unit of work, which the tab marks use too (`ResourceDetail`): the route's validation service
+   * shares it.
    */
   const validation = useEntityStoreValidation();
-  // On a new resource, the rule is broken from the start: it shows once the user breaks it again
-  // (deletes the last address) or tries to save.  See `ErrorVisibility` in `ResourceMgt`.
+  // On a new resource, "at least one" is broken from the start: it shows once the user breaks it
+  // again (deletes the last address) or tries to save.  See `ErrorVisibility` in `ResourceMgt`.
   const ruleErrors = useShownErrors(
     staffingResource,
     (validation?.validationErrors ?? []).filter(
-      (error) => error.model === staffingResource && error.id === 'ADDRESS_REQUIRED',
+      (error) => error.model === staffingResource && error.group === 'addresses',
     ),
   );
 
