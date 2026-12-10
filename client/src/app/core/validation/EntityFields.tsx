@@ -67,14 +67,17 @@ function write<T extends Entity>(entity: T, property: keyof T & string, value: u
 }
 
 /**
- * Mantine's props for showing an error: red border, message on hover, `aria-invalid`.  Exported
- * for fields built on another Mantine input (`AddressLine1Input`).
+ * Mantine's props for showing an error: red border, messages on hover, `aria-invalid`.  Exported
+ * for fields built on another Mantine input (`AddressLine1Input`).  Takes the field's `messages`,
+ * not its `message`: that joins them with spaces, and the browser's tooltip for `title` shows them
+ * one per line only when they are joined with line breaks.
  */
-export function errorProps(message: string | null) {
+export function errorProps(messages: readonly string[]) {
+  const invalid = messages.length > 0;
   return {
-    error: !!message,
-    title: message ?? undefined,
-    'aria-invalid': message ? true : undefined,
+    error: invalid,
+    title: invalid ? messages.join('\n') : undefined,
+    'aria-invalid': invalid ? true : undefined,
   };
 }
 
@@ -88,7 +91,7 @@ export function EntityTextInput<T extends Entity>({
   return (
     <TextInput
       {...rest}
-      {...errorProps(field.message)}
+      {...errorProps(field.messages)}
       onBlur={(event) => {
         field.markTouched();
         onBlur?.(event);
@@ -111,7 +114,7 @@ export function EntityTextarea<T extends Entity>({
   return (
     <Textarea
       {...rest}
-      {...errorProps(field.message)}
+      {...errorProps(field.messages)}
       onBlur={field.markTouched}
       value={(read(entity, property) as string | null) ?? ''}
       onChange={(event) => {
@@ -132,7 +135,7 @@ export function EntitySelect<T extends Entity>({
   return (
     <Select
       {...rest}
-      {...errorProps(field.message)}
+      {...errorProps(field.messages)}
       onBlur={field.markTouched}
       value={(read(entity, property) as string | null) ?? null}
       onChange={(value) => {
@@ -153,7 +156,7 @@ export function EntityNumberInput<T extends Entity>({
   return (
     <NumberInput
       {...rest}
-      {...errorProps(field.message)}
+      {...errorProps(field.messages)}
       onBlur={field.markTouched}
       value={(read(entity, property) as number | null) ?? ''}
       onChange={(value) => {
@@ -192,7 +195,7 @@ export function EntityDateInput<T extends Entity>({
   return (
     <DateInput
       {...rest}
-      {...errorProps(field.message)}
+      {...errorProps(field.messages)}
       onBlur={field.markTouched}
       value={toDateString(read(entity, property) as Date | null)}
       onChange={(value) => {

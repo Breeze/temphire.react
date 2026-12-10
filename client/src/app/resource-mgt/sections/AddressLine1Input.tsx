@@ -97,7 +97,7 @@ export function AddressLine1Input({
   return (
     <Autocomplete
       id={id}
-      {...errorProps(field.message)}
+      {...errorProps(field.messages)}
       value={address.address1 ?? ''}
       onChange={typed}
       onOptionSubmit={picked}
