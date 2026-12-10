@@ -375,8 +375,8 @@ On the client:
   tab is open, and follow the error visibility (`useErrorVisibility()` and
   `useErrorVisibilityVersion()` in `ResourceDetail`): a new resource's tabs are marked once the
   user breaks a rule or tries to save.  `resource-tabs.ts` places each error on a tab by the type of
-  its entity, and the resource's own rules by their id; its test fails for an entity type or a rule
-  nobody has placed.
+  its entity, and the resource's own rules by their group; its test fails for an entity type or a
+  group nobody has placed.
 - **The name editor** validates a `ResourceName` view model with the service
   (`core/validation/client-validation-metadata.ts`); its properties inherit `StaffingResource`'s
   Breeze rules with `from`, so nothing is restated.  It shows a name's errors once the user has
