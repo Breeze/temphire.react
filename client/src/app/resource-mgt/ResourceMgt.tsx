@@ -192,7 +192,9 @@ export function ResourceMgt() {
     await run(async () => {
       const key = mode === 'view' ? SHARED_UNIT_OF_WORK_KEY : id;
       const uow = unitOfWorkManager.get(key);
-      const resource = await uow.getStaffingResource(id, { cacheFirst: key === SHARED_UNIT_OF_WORK_KEY });
+      const resource = await uow.staffingResources.withId(id, {
+        cacheFirst: key === SHARED_UNIT_OF_WORK_KEY,
+      });
 
       if (!resource) {
         clearDetail();
