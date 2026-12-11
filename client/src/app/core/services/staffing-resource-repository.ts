@@ -1,5 +1,5 @@
 // Copied unchanged from the Angular client's src/app/core/services/staffing-resource-repository.ts - it has no Angular in it.
-import { EntityManager, EntityQuery, FilterQueryOp } from 'breeze-client';
+import { EntityManager, EntityQuery } from 'breeze-client';
 
 import { StaffingResource } from '../model';
 import { Repository } from './repository';
@@ -25,7 +25,7 @@ export class StaffingResourceRepository extends Repository<StaffingResource> {
    */
   override async withId(key: string): Promise<StaffingResource | null> {
     const query = EntityQuery.from(StaffingResource)
-      .where('id', FilterQueryOp.Equals, key)
+      .where({ id: key })
       .expand(['addresses', 'phoneNumbers', 'rates', 'skills', 'workExperience'].join(','));
 
     const results = await this.executeQuery(query);
