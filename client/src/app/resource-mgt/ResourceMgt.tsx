@@ -190,8 +190,9 @@ export function ResourceMgt() {
    */
   async function loadDetail(id: string, mode: EditMode): Promise<void> {
     await run(async () => {
-      const uow = unitOfWorkManager.get(mode === 'view' ? SHARED_UNIT_OF_WORK_KEY : id);
-      const resource = await uow.staffingResources.withId(id);
+      const key = mode === 'view' ? SHARED_UNIT_OF_WORK_KEY : id;
+      const uow = unitOfWorkManager.get(key);
+      const resource = await uow.getStaffingResource(id, { cacheFirst: key === SHARED_UNIT_OF_WORK_KEY });
 
       if (!resource) {
         clearDetail();

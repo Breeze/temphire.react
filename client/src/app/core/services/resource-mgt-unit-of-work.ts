@@ -74,4 +74,20 @@ export class ResourceMgtUnitOfWork extends UnitOfWork {
 
     this.search = new StaffingResourceSearchService(this.manager);
   }
+
+  /**
+   * The resource with this id.  With `cacheFirst`, from the cache when it is there, as DevForce's
+   * query cache answered a query it had seen before; otherwise, and when it isn't, from the server.
+   * View mode reads the shared unit of work this way: a save drops its cache before `commit()`
+   * resolves (`UnitOfWorkManager`), so a resource it holds is never older than the last save.
+   */
+  async getStaffingResource(
+    key: string,
+    options?: { cacheFirst?: boolean },
+  ): Promise<StaffingResource | null> {
+    const { cacheFirst = false } = options ?? {};
+    const getFromCache = () => cacheFirst && this.manager.getEntityByKey(StaffingResource, key);
+
+    return getFromCache() || (await this.staffingResources.withId(key));
+  }
 }
