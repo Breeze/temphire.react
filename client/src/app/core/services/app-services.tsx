@@ -5,6 +5,7 @@ import { ReactNode, createContext, useContext } from 'react';
 import { useStore } from 'zustand';
 
 import { clientValidationMetadata } from '../validation/client-validation-metadata';
+import { expressionFunctions } from '../validation/expression-functions';
 import { setTokenSource } from './api-fetch';
 import { AuthService, AuthState } from './auth.service';
 import { EntityManagerProvider } from './entity-manager-provider';
@@ -69,6 +70,8 @@ export function createAppServices(): AppServices {
     modelTypeResolvers: [breezeModelType],
     // A function: the metadata store's types arrive at sign-in.
     ruleSources: [breezeRuleSource(() => emProvider.metadataStore)],
+    // isUnique and the other helper functions the rules call (see expressionFunctions).
+    ...expressionFunctions,
   });
   const emProvider = new EntityManagerProvider(validation);
   const events = new EventAggregator();

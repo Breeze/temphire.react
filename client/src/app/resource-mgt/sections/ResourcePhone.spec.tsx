@@ -9,6 +9,7 @@ import type { PhoneNumber, StaffingResource } from '../../core/model';
 import { ChangeNotifier } from '../../core/services/change-notifier';
 import type { ResourceMgtUnitOfWork } from '../../core/services/resource-mgt-unit-of-work';
 import { ResourcePhone } from './ResourcePhone';
+import { expressionFunctions } from '../../core/validation/expression-functions';
 
 /**
  * Port of the Angular client's `resource-mgt/sections/resource-phone.component.spec.ts`: the number
@@ -45,6 +46,7 @@ describe('ResourcePhone', () => {
     ) as ModelValidationMetadataMap;
     const validation = createValidationService({
       metadata: serverRules,
+      ...expressionFunctions,
       validators: [breezeValidator],
       modelTypeResolvers: [breezeModelType],
     });

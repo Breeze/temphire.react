@@ -23,6 +23,7 @@ import { newTestManager, renderWithProviders } from '../../../test-utils';
 import { displayNameMetadata, setDisplayNames } from '../model-display-names';
 import { clientValidationMetadata } from './client-validation-metadata';
 import { EntityNumberInput, EntitySelect, EntityTextInput } from './EntityFields';
+import { expressionFunctions } from './expression-functions';
 
 /**
  * Entity fields as the app builds them: `ValidationForm` over a Breeze entity, with the app's
@@ -42,6 +43,7 @@ describe('entity fields', () => {
     // The service a unit of work's components see: its entity store is the manager's entities.
     const service = createValidationService({
       metadata: [clientValidationMetadata, serverRules, displayNameMetadata(metadataStore)],
+      ...expressionFunctions,
       validators: [breezeValidator],
       modelTypeResolvers: [breezeModelType],
       entityStore: breezeEntityStore(manager),

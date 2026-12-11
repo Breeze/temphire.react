@@ -12,6 +12,7 @@ import { StaffingResource } from '../../core/model';
 import { ChangeNotifier } from '../../core/services/change-notifier';
 import { ResourceMgtUnitOfWork } from '../../core/services/resource-mgt-unit-of-work';
 import { ResourceAddressList } from './ResourceAddressList';
+import { expressionFunctions } from '../../core/validation/expression-functions';
 
 const addressType = { id: crypto.randomUUID(), displayName: 'Work Address' };
 
@@ -106,6 +107,7 @@ describe('ResourceAddressList', () => {
       ) as ModelValidationMetadataMap;
       const validation = createValidationService({
         metadata: [serverRules, displayNameMetadata(manager.metadataStore)],
+        ...expressionFunctions,
         validators: [breezeValidator],
         modelTypeResolvers: [breezeModelType],
         entityStore: breezeEntityStore(manager),
