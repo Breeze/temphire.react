@@ -11,15 +11,14 @@ import {
 
 import { ChangeNotifier } from './change-notifier';
 import { EntityManagerProvider } from './entity-manager-provider';
-import { EntityCtor, IRepository, Repository } from './repository';
+import { EntityCtor, Repository } from './repository';
 
-/** Port of Punch's `IFactory<T>`. */
-export interface IEntityFactory<T extends Entity> {
-  create(config?: InitialValues<T>): Promise<T>;
-}
-
-/** Creates entities from a generated class; `values` is checked against the class. */
-export class EntityFactory<T extends Entity> implements IEntityFactory<T> {
+/**
+ * Port of Punch's `IFactory<T>`.
+ *
+ * Creates entities from a generated class; `config` is checked against the class.
+ */
+export class EntityFactory<T extends Entity> {
   constructor(
     protected readonly entityCtor: EntityCtor<T>,
     protected readonly manager: EntityManager,
@@ -137,11 +136,11 @@ export class UnitOfWork extends ChangeNotifier {
   protected createRepository<T extends Entity>(
     entityCtor: EntityCtor<T>,
     isCached = false,
-  ): IRepository<T> {
+  ): Repository<T> {
     return new Repository(this.manager, entityCtor, isCached);
   }
 
-  protected createFactory<T extends Entity>(entityCtor: EntityCtor<T>): IEntityFactory<T> {
+  protected createFactory<T extends Entity>(entityCtor: EntityCtor<T>): EntityFactory<T> {
     return new EntityFactory(entityCtor, this.manager);
   }
 }
