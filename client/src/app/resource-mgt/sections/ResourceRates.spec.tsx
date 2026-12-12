@@ -1,12 +1,15 @@
-import { createValidationService } from 'ideablade-validation';
-import { breezeModelType } from 'ideablade-validation/breeze';
+import { ModelValidationMetadataMap, createValidationService } from 'ideablade-validation';
+import { breezeEntityStore, breezeModelType, breezeValidator, installBreezeValidators } from 'ideablade-validation/breeze';
 import { ValidationProvider } from 'ideablade-validation/react';
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { Entity } from 'breeze-client';
 
+import rules from '../../../../../server/TempHire.Server/Validation/validation.metadata.json';
 import { newTestManager, renderWithProviders } from '../../../test-utils';
 import type { Rate, StaffingResource } from '../../core/model';
 import { ChangeNotifier } from '../../core/services/change-notifier';
 import type { ResourceMgtUnitOfWork } from '../../core/services/resource-mgt-unit-of-work';
+import { expressionFunctions } from '../../core/validation/expression-functions';
 import { ResourceRates } from './ResourceRates';
 
 /**
@@ -63,5 +66,46 @@ describe('ResourceRates', () => {
 
     expect(rate.amount).toBe(1100.5);
     expect(rate.entityAspect.entityState.isUnchanged()).toBe(true);
+  });
+
+  it('shows "one per type" above the rows, until the rates have different types', async () => {
+    class TestUnitOfWork extends ChangeNotifier {
+      readonly version = () => 0;
+    }
+    const manager = newTestManager();
+    const serverRules = Object.fromEntries(
+      Object.entries(rules).filter(([key]) => !key.startsWith('$')),
+    ) as ModelValidationMetadataMap;
+    const validation = createValidationService({
+      metadata: [serverRules],
+      ...expressionFunctions,
+      validators: [breezeValidator],
+      modelTypeResolvers: [breezeModelType],
+      entityStore: breezeEntityStore(manager),
+    });
+    installBreezeValidators(manager.metadataStore, validation);
+
+    // Without an address or a phone number: those rules are broken too, and show in their own lists.
+    const resource = manager.createEntity('StaffingResource', { id: crypto.randomUUID() }) as Entity & { id: string };
+    const addRate = (rateTypeId: string) =>
+      manager.createEntity('Rate', { id: crypto.randomUUID(), rateTypeId, staffingResourceId: resource.id, amount: 100 });
+    const hourly = crypto.randomUUID();
+    addRate(hourly);
+    const second = addRate(hourly);
+
+    const { container } = renderWithProviders(
+      <ValidationProvider service={validation}>
+        <ResourceRates
+          staffingResource={resource as unknown as StaffingResource}
+          readOnly={false}
+          unitOfWork={new TestUnitOfWork() as unknown as ResourceMgtUnitOfWork}
+        />
+      </ValidationProvider>,
+    );
+    const messages = () => [...container.querySelectorAll('[role="alert"]')].map((alert) => alert.textContent?.trim());
+    await waitFor(() => expect(messages()).toEqual(['A staffing resource must have only one rate per type']));
+
+    act(() => void second.setProperty('rateTypeId', crypto.randomUUID()));
+    await waitFor(() => expect(messages()).toEqual([]));
   });
 });

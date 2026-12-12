@@ -1,5 +1,5 @@
-import { ValidationForm } from 'ideablade-validation/react';
-import { Button } from '@mantine/core';
+import { ValidationForm, useEntityStoreValidation, useShownErrors } from 'ideablade-validation/react';
+import { Alert, Button } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 
 import { RateType } from '../../core/model';
@@ -22,6 +22,18 @@ export function ResourceRates({ staffingResource, readOnly, unitOfWork }: Sectio
   /** Port of the `RatesSorted` property. */
   const sortedRates = [...(staffingResource.rates ?? [])].sort(
     (a, b) => (a.rateType?.sequence ?? 0) - (b.rateType?.sequence ?? 0),
+  );
+
+  /**
+   * The resource's broken rules of the `rates` group, "one rate per type", shown above the rows;
+   * see the address list.
+   */
+  const validation = useEntityStoreValidation();
+  const ruleErrors = useShownErrors(
+    staffingResource,
+    (validation?.validationErrors ?? []).filter(
+      (error) => error.model === staffingResource && error.group === 'rates',
+    ),
   );
 
   /** Port of `StaffingResourceRatesViewModel.Add`. */
@@ -61,6 +73,12 @@ export function ResourceRates({ staffingResource, readOnly, unitOfWork }: Sectio
         >
           Add
         </Button>
+
+        {ruleErrors.map((error) => (
+          <Alert key={error.key} color="red" variant="light" p="xs">
+            {error.errorMessage}
+          </Alert>
+        ))}
 
         {sortedRates.length === 0 ? (
           <p className="rates__empty">
