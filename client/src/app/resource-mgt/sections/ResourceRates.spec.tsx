@@ -18,11 +18,23 @@ import { ResourceRates } from './ResourceRates';
  * viewed, and using the read-only field never writes to the rate.
  */
 describe('ResourceRates', () => {
-  function setUp(readOnly: boolean) {
+  function render(rates: Rate[], readOnly: boolean) {
     class TestUnitOfWork extends ChangeNotifier {
       readonly version = () => 0;
     }
 
+    return renderWithProviders(
+      <ValidationProvider service={createValidationService({ modelTypeResolvers: [breezeModelType] })}>
+        <ResourceRates
+          staffingResource={{ rates } as unknown as StaffingResource}
+          readOnly={readOnly}
+          unitOfWork={new TestUnitOfWork() as unknown as ResourceMgtUnitOfWork}
+        />
+      </ValidationProvider>,
+    );
+  }
+
+  function setUp(readOnly: boolean) {
     const rate = newTestManager().createEntity('Rate', {
       id: crypto.randomUUID(),
       staffingResourceId: crypto.randomUUID(),
@@ -30,15 +42,7 @@ describe('ResourceRates', () => {
     }) as unknown as Rate;
     rate.entityAspect.setUnchanged();
 
-    renderWithProviders(
-      <ValidationProvider service={createValidationService({ modelTypeResolvers: [breezeModelType] })}>
-        <ResourceRates
-          staffingResource={{ rates: [rate] } as unknown as StaffingResource}
-          readOnly={readOnly}
-          unitOfWork={new TestUnitOfWork() as unknown as ResourceMgtUnitOfWork}
-        />
-      </ValidationProvider>,
-    );
+    render([rate], readOnly);
     return { rate, input: screen.getByRole('textbox') as HTMLInputElement };
   }
 
@@ -107,5 +111,28 @@ describe('ResourceRates', () => {
 
     act(() => void second.setProperty('rateTypeId', crypto.randomUUID()));
     await waitFor(() => expect(messages()).toEqual([]));
+  });
+
+  it('lists rates by type, with a new one last until it is saved', () => {
+    const manager = newTestManager();
+    const rate = (displayName: string, sequence: number) => {
+      const type = manager.createEntity('RateType', { id: crypto.randomUUID(), displayName, sequence });
+      return manager.createEntity('Rate', {
+        id: crypto.randomUUID(),
+        staffingResourceId: crypto.randomUUID(),
+        rateTypeId: type.getProperty('id'),
+        amount: 10,
+      }) as unknown as Rate;
+    };
+    const perWeek = rate('Per Week', 3);
+    const perHour = rate('Per Hour', 1);
+    perWeek.entityAspect.setUnchanged();
+    perHour.entityAspect.setUnchanged();
+    const rates = [perWeek, perHour, rate('Per Day', 2)];
+
+    const { container } = render(rates, false);
+
+    const types = [...container.querySelectorAll('.rates__type')].map((e) => e.textContent);
+    expect(types).toEqual(['Per Hour', 'Per Week', 'Per Day']);
   });
 });
