@@ -5,29 +5,12 @@ import {
   EntityAction,
   EntityManager,
   EntityState,
-  InitialValues,
   SaveOptions,
 } from 'breeze-client';
 
 import { ChangeNotifier } from './change-notifier';
 import { EntityManagerProvider } from './entity-manager-provider';
 import { EntityCtor, Repository } from './repository';
-
-/**
- * Port of Punch's `IFactory<T>`.
- *
- * Creates entities from a generated class; `config` is checked against the class.
- */
-export class EntityFactory<T extends Entity> {
-  constructor(
-    protected readonly entityCtor: EntityCtor<T>,
-    protected readonly manager: EntityManager,
-  ) {}
-
-  create(config?: InitialValues<T>): Promise<T> {
-    return Promise.resolve(this.manager.createEntity(this.entityCtor, config));
-  }
-}
 
 /**
  * Port of the Angular client's `core/services/unit-of-work.ts`, itself a port of Punch's
@@ -138,10 +121,6 @@ export class UnitOfWork extends ChangeNotifier {
     isCached = false,
   ): Repository<T> {
     return new Repository(this.manager, entityCtor, isCached);
-  }
-
-  protected createFactory<T extends Entity>(entityCtor: EntityCtor<T>): EntityFactory<T> {
-    return new EntityFactory(entityCtor, this.manager);
   }
 }
 

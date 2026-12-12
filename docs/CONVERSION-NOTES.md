@@ -174,7 +174,7 @@ and the pane's effect calls `tick()` every 30 seconds.
   entities, which it would show stale, since it decides what changed by object identity; see the
   README's "The React Compiler".
 - **No direct access to the `EntityManager`**, as in the Angular client: components and hooks work
-  with data only through the unit of work (its repositories, factories, services, `commit()` and
+  with data only through the unit of work (its repositories, services, `commit()` and
   `rollback()`) and the validation entity store.  The `entityManager` getter both clients
   inherited from the conversion was never used and is gone.  See "Never reach for the
   `EntityManager`" in the Angular client's
