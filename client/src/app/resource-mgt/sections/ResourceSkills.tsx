@@ -1,5 +1,5 @@
-import { ValidationForm } from 'ideablade-validation/react';
-import { Button } from '@mantine/core';
+import { ValidationForm, useEntityStoreValidation, useShownErrors } from 'ideablade-validation/react';
+import { Alert, Button } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 
 import { useUnitOfWork } from '../../core/hooks/use-unit-of-work';
@@ -27,6 +27,18 @@ export function ResourceSkills({ staffingResource, readOnly, unitOfWork }: Secti
     'last',
   );
 
+  /**
+   * The resource's broken rules of the `skills` group, "each skill only once", shown above the
+   * rows; see the address list.
+   */
+  const validation = useEntityStoreValidation();
+  const ruleErrors = useShownErrors(
+    staffingResource,
+    (validation?.validationErrors ?? []).filter(
+      (error) => error.model === staffingResource && error.group === 'skills',
+    ),
+  );
+
   return (
     <>
       <h3 className="temphire-section-heading">Skills:</h3>
@@ -41,6 +53,12 @@ export function ResourceSkills({ staffingResource, readOnly, unitOfWork }: Secti
         >
           Add
         </Button>
+
+        {ruleErrors.map((error) => (
+          <Alert key={error.key} color="red" variant="light" p="xs">
+            {error.errorMessage}
+          </Alert>
+        ))}
 
         {skills.length === 0 ? (
           <p className="skills__empty">
