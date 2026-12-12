@@ -293,9 +293,9 @@ export function ResourceMgt() {
 
     await run(async () => {
       // A brand new resource gets its own sandbox from the start, registered under its id once the
-      // factory has generated one.
+      // repository has generated one.
       const uow = unitOfWorkManager.create();
-      const resource = await uow.staffingResourceFactory.create({
+      const resource = uow.staffingResources.create({
         firstName: name.firstName,
         middleName: name.middleName,
         lastName: name.lastName,
