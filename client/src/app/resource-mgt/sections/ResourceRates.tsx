@@ -4,6 +4,7 @@ import { IconPlus } from '@tabler/icons-react';
 
 import { RateType } from '../../core/model';
 import { useUnitOfWork } from '../../core/hooks/use-unit-of-work';
+import { inSavedOrder } from '../../core/saved-order';
 import { openDialog } from '../../core/services/dialog.service';
 import { EntityNumberInput } from '../../core/validation/EntityFields';
 import { ItemSelector } from '../ItemSelector';
@@ -19,9 +20,12 @@ import './ResourceRates.css';
 export function ResourceRates({ staffingResource, readOnly, unitOfWork }: SectionProps) {
   useUnitOfWork(unitOfWork);
 
-  /** Port of the `RatesSorted` property. */
-  const sortedRates = [...(staffingResource.rates ?? [])].sort(
-    (a, b) => (a.rateType?.sequence ?? 0) - (b.rateType?.sequence ?? 0),
+  /** Port of the `RatesSorted` property.  A new rate stays last until it is saved, like a new skill. */
+  const sortedRates = inSavedOrder(
+    staffingResource.rates ?? [],
+    'rateType',
+    (a, b) => (a?.sequence ?? 0) - (b?.sequence ?? 0),
+    'last',
   );
 
   /**
