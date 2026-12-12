@@ -64,7 +64,7 @@ export function ResourceWorkExperience({ staffingResource, readOnly, unitOfWork 
                       <EntityDateInput
                         entity={item}
                         property="from"
-                        disabled={readOnly}
+                        readOnly={readOnly}
                         valueFormat="MM/DD/YYYY"
                         rightSection={<IconCalendar size={16} />}
                       />
@@ -74,7 +74,7 @@ export function ResourceWorkExperience({ staffingResource, readOnly, unitOfWork 
                       <EntityDateInput
                         entity={item}
                         property="to"
-                        disabled={readOnly}
+                        readOnly={readOnly}
                         clearable
                         placeholder="Present"
                         valueFormat="MM/DD/YYYY"
