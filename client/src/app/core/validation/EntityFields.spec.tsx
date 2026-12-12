@@ -22,7 +22,7 @@ import rules from '../../../../../server/TempHire.Server/Validation/validation.m
 import { newTestManager, renderWithProviders } from '../../../test-utils';
 import { displayNameMetadata, setDisplayNames } from '../model-display-names';
 import { clientValidationMetadata } from './client-validation-metadata';
-import { EntityNumberInput, EntitySelect, EntityTextInput } from './EntityFields';
+import { EntityDateInput, EntityNumberInput, EntitySelect, EntityTextInput } from './EntityFields';
 import { expressionFunctions } from './expression-functions';
 
 /**
@@ -189,5 +189,32 @@ describe('entity fields', () => {
 
     act(() => visibility.revealAll());
     expect(state.title).toBe("'State' is required");
+  });
+
+  it('shows a read-only date without opening the calendar or changing the date', () => {
+    const { manager, service } = setUp();
+    const resource = manager.createEntity('StaffingResource', {
+      id: crypto.randomUUID(),
+      hireDate: new Date('2025-02-02T00:00:00'),
+    }) as Entity & { hireDate: Date };
+    resource.entityAspect.setUnchanged();
+    renderWithProviders(
+      <ValidationProvider service={service}>
+        <EntityDateInput entity={resource} property="hireDate" readOnly clearable valueFormat="MM/DD/YYYY" />
+      </ValidationProvider>,
+    );
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    expect(input.value).toBe('02/02/2025');
+    expect(input.readOnly).toBe(true);
+
+    fireEvent.focus(input);
+    fireEvent.click(input);
+
+    // Neither the calendar nor the clear button.
+    expect(screen.queryAllByRole('button', { hidden: true })).toEqual([]);
+
+    fireEvent.blur(input);
+    expect(input.value).toBe('02/02/2025');
+    expect(resource.entityAspect.entityState.isUnchanged()).toBe(true);
   });
 });

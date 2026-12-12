@@ -106,7 +106,7 @@ export function ResourceSummary({ staffingResource, readOnly, unitOfWork }: Sect
               <EntityDateInput
                 entity={staffingResource}
                 property="dateOfBirth"
-                disabled={readOnly}
+                readOnly={readOnly}
                 clearable
                 valueFormat="MM/DD/YYYY"
                 rightSection={<IconCalendar size={16} />}
@@ -118,7 +118,7 @@ export function ResourceSummary({ staffingResource, readOnly, unitOfWork }: Sect
               <EntityDateInput
                 entity={staffingResource}
                 property="hireDate"
-                disabled={readOnly}
+                readOnly={readOnly}
                 clearable
                 valueFormat="MM/DD/YYYY"
                 rightSection={<IconCalendar size={16} />}

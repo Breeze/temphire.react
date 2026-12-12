@@ -52,6 +52,9 @@ import { Entity } from 'breeze-client';
  * Angular client.  Which errors show is the screen's `ErrorVisibility`'s decision (`ResourceMgt`):
  * a new entity's errors wait until the user has touched the field, caused the error, or tried to
  * save.  Each input reports its touches - an edit, or leaving it - with `markTouched`.
+ *
+ * **While viewing,** pass `readOnly`, not `disabled`: Mantine fades a disabled input's text until it
+ * is hard to read, and a read-only one looks the same for text, dates, selects and radios.
  */
 type EntityProps<T extends Entity> = {
   entity: T;

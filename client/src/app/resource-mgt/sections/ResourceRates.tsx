@@ -10,20 +10,11 @@ import { ItemSelector } from '../ItemSelector';
 import type { SectionProps } from '../ResourceDetail';
 import './ResourceRates.css';
 
-/** Angular's `currency: 'USD' : 'symbol' : '1.2-2'` pipe. */
-const usd = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-
 /**
  * The resource's rate card, one row per rate type, sorted by the type's sequence.
  *
  * Port of the Angular client's `resource-mgt/sections/resource-rates.component.ts` (and before it
- * of `StaffingResourceRatesViewModel.cs`).  React has no pipes; formatting is a plain function call
- * in the JSX - here `Intl.NumberFormat` in place of Angular's `currency` pipe.
+ * of `StaffingResourceRatesViewModel.cs`).
  */
 export function ResourceRates({ staffingResource, readOnly, unitOfWork }: SectionProps) {
   useUnitOfWork(unitOfWork);
@@ -57,37 +48,31 @@ export function ResourceRates({ staffingResource, readOnly, unitOfWork }: Sectio
   }
 
   return (
-    <div className="rates">
-      <div className="rates__header">
-        <h3 className="temphire-section-heading">Rates:</h3>
-        {!readOnly && (
-          <Button
-            size="xs"
-            variant="outline"
-            leftSection={<IconPlus size={14} />}
-            onClick={() => void add()}
-          >
-            Add
-          </Button>
-        )}
-      </div>
+    <>
+      <h3 className="temphire-section-heading">Rates:</h3>
 
-      {sortedRates.length === 0 ? (
-        <p className="rates__empty">
-          No rates found. Please add a rate by clicking the 'Add' button.
-        </p>
-      ) : (
-        <div className="rates__list">
-          {sortedRates.map((rate) => (
-            // Validates the rate as a whole; the amount shows the errors about it.
-            <ValidationForm key={rate.id} model={rate}>
-              <div className="rates__row">
-                <span className="rates__type">{rate.rateType?.displayName}</span>
-                {readOnly ? (
-                  <span className="rates__amount rates__amount--text">
-                    {usd.format(rate.amount ?? 0)}
-                  </span>
-                ) : (
+      <div className="rates">
+        <Button
+          size="xs"
+          variant="outline"
+          leftSection={<IconPlus size={14} />}
+          disabled={readOnly}
+          onClick={() => void add()}
+        >
+          Add
+        </Button>
+
+        {sortedRates.length === 0 ? (
+          <p className="rates__empty">
+            No rates found. Please add a rate by clicking the 'Add' button.
+          </p>
+        ) : (
+          <div className="rates__list">
+            {sortedRates.map((rate) => (
+              // Validates the rate as a whole; the amount shows the errors about it.
+              <ValidationForm key={rate.id} model={rate}>
+                <div className="rates__row">
+                  <span className="rates__type">{rate.rateType?.displayName}</span>
                   <EntityNumberInput
                     className="rates__amount"
                     aria-label={`${rate.rateType?.displayName ?? ''} rate`}
@@ -98,22 +83,23 @@ export function ResourceRates({ staffingResource, readOnly, unitOfWork }: Sectio
                     decimalScale={2}
                     fixedDecimalScale
                     hideControls
+                    readOnly={readOnly}
                   />
-                )}
-                <Button
-                  size="xs"
-                  color="red"
-                  variant="subtle"
-                  disabled={readOnly}
-                  onClick={() => staffingResource.deleteRate(rate)}
-                >
-                  Delete
-                </Button>
-              </div>
-            </ValidationForm>
-          ))}
-        </div>
-      )}
-    </div>
+                  <Button
+                    size="xs"
+                    color="red"
+                    variant="subtle"
+                    disabled={readOnly}
+                    onClick={() => staffingResource.deleteRate(rate)}
+                  >
+                    Delete
+                  </Button>
+                </div>
+              </ValidationForm>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
   );
 }

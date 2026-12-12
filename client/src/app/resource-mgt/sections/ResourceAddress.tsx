@@ -78,7 +78,7 @@ export function ResourceAddress({
               entity={address}
               property="stateId"
               data={states}
-              disabled={readOnly}
+              readOnly={readOnly}
               searchable
               className="address__state"
             />
@@ -99,7 +99,7 @@ export function ResourceAddress({
             name="primary-address"
             label="Primary"
             checked={address.primary}
-            disabled={!canSetPrimary}
+            readOnly={!canSetPrimary}
             onChange={() => staffingResource.setPrimaryAddress(address)}
           />
 

@@ -86,7 +86,7 @@ export function ResourcePhone({
         name="primary-phone-number"
         label="Primary"
         checked={phoneNumber.primary}
-        disabled={!canSetPrimary}
+        readOnly={!canSetPrimary}
         onChange={() => staffingResource.setPrimaryPhoneNumber(phoneNumber)}
       />
       <Button
