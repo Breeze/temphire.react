@@ -495,7 +495,7 @@ with.
 temphire.react/
 ├── server.appsettings.json         # what the server does differently for this version
 ├── server/                         # git submodule: temphire.server (see its README's Layout)
-│   ├── TempHire.sln
+│   ├── TempHire.slnx
 │   ├── TempHire.Model/             # entities, DbContexts, migrations, sample data
 │   ├── TempHire.Server/            # Breeze, validation, OAuth, Quinn and MCP
 │   └── TempHire.Server.Tests/      # saves, rules, sample data, queries, who may call what
