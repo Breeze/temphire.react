@@ -4,6 +4,7 @@ import { IconCalendar, IconPlus } from '@tabler/icons-react';
 import { Fragment } from 'react';
 
 import { useUnitOfWork } from '../../core/hooks/use-unit-of-work';
+import { inSavedOrder } from '../../core/saved-order';
 import {
   EntityDateInput,
   EntityTextInput,
@@ -11,11 +12,6 @@ import {
 } from '../../core/validation/EntityFields';
 import type { SectionProps } from '../ResourceDetail';
 import './ResourceWorkExperience.css';
-
-/** `from` is non-nullable in the model, but a half-filled new row can still hold nothing yet. */
-function timeOf(value: Date | null | undefined): number {
-  return value ? new Date(value).getTime() : 0;
-}
 
 /**
  * The resource's work history, most recent first: dates, title, location, company and description.
@@ -26,9 +22,15 @@ function timeOf(value: Date | null | undefined): number {
 export function ResourceWorkExperience({ staffingResource, readOnly, unitOfWork }: SectionProps) {
   useUnitOfWork(unitOfWork);
 
-  /** The `WorkExperienceSorted` property, flipped to most-recent-first. */
-  const items = [...(staffingResource.workExperience ?? [])].sort(
-    (a, b) => timeOf(b.from) - timeOf(a.from),
+  /**
+   * The `WorkExperienceSorted` property, flipped to most-recent-first by the saved dates, with
+   * new rows on top, so a row stays in place until a save.
+   */
+  const items = inSavedOrder(
+    staffingResource.workExperience ?? [],
+    'from',
+    (a, b) => b.getTime() - a.getTime(),
+    'first',
   );
 
   return (
