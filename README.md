@@ -315,7 +315,7 @@ whatever the client sends), rates (not negative, at most two decimal
 places), a plausible date of birth (neither in the future nor more than 123 years ago), work
 experience that starts on or after the date of birth, isn't in the future and ends after it starts
 or not at all (the current job), and a resource with at least one address and one phone number,
-at most one of each type, who is at least 18 years old when hired.  Both are
+at most one of each type and one rate per type, who is at least 18 years old when hired.  Both are
 read by [IdeaBlade.Validation / `ideablade-validation`](https://github.com/Breeze/ideablade-validation),
 which surfaces every rule as the same kind of `ValidationError` on both sides; the server's README
 describes the server half in [Validation](https://github.com/Breeze/temphire.server#validation).
@@ -356,19 +356,19 @@ On the client:
   describes the rules.
 - **Rules about a whole entity**, such as "at least one address", have no field.  Validating the
   whole unit of work keeps them current - deleting a resource's last address breaks the resource's
-  rule without changing the resource - and the address and phone lists show them from the same
+  rule without changing the resource - and the address, phone and rate lists show them from the same
   result (`useEntityStoreValidation()`), through `useShownErrors`, so they follow the same rules: a
   new resource's messages show on a save attempt, or when the user deletes the last address or
   phone number.  A new resource starts without an address or a phone number, and the last one of
   each can be deleted, so the rule is the user's to satisfy.
 - **Rule groups pick out the errors a list shows.**  The resource's address rules, "at least one
   address" and "one address per type", are in the metadata's `addresses` group, and its phone
-  number rules in `phoneNumbers`.  Each list shows the resource's errors of its group
-  (`error.group`) above its cards.  "One per type" is a rule on the resource over its own
-  addresses, not the library's `unique` validator on the address type: `unique` compares a value
-  with every entity of the type, and a type is only unique within a resource.  So two Home
-  addresses are one error, on the resource, and on save the server checks it against the
-  resource's stored addresses too.
+  number rules in `phoneNumbers`; "one rate per type" is in `rates`.  Each list shows the
+  resource's errors of its group (`error.group`) above its rows.  "One per type" is a rule on the
+  resource over its own addresses, not the library's `unique` validator on the address type:
+  `unique` compares a value with every entity of the type, and a type is only unique within a
+  resource.  So two Home addresses are one error, on the resource, and on save the server checks
+  it against the resource's stored addresses too.
 - **Tabs with errors are marked.**  Each detail tab shows a red count of the errors it has to show,
   so a problem on a tab the user is not looking at does not have to be hunted for.  The counts come
   from the same validation of the unit of work, not from the fields, so they don't depend on which
