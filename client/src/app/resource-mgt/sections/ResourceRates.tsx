@@ -48,58 +48,58 @@ export function ResourceRates({ staffingResource, readOnly, unitOfWork }: Sectio
   }
 
   return (
-    <div className="rates">
-      <div className="rates__header">
-        <h3 className="temphire-section-heading">Rates:</h3>
-        {!readOnly && (
-          <Button
-            size="xs"
-            variant="outline"
-            leftSection={<IconPlus size={14} />}
-            onClick={() => void add()}
-          >
-            Add
-          </Button>
+    <>
+      <h3 className="temphire-section-heading">Rates:</h3>
+
+      <div className="rates">
+        <Button
+          size="xs"
+          variant="outline"
+          leftSection={<IconPlus size={14} />}
+          disabled={readOnly}
+          onClick={() => void add()}
+        >
+          Add
+        </Button>
+
+        {sortedRates.length === 0 ? (
+          <p className="rates__empty">
+            No rates found. Please add a rate by clicking the 'Add' button.
+          </p>
+        ) : (
+          <div className="rates__list">
+            {sortedRates.map((rate) => (
+              // Validates the rate as a whole; the amount shows the errors about it.
+              <ValidationForm key={rate.id} model={rate}>
+                <div className="rates__row">
+                  <span className="rates__type">{rate.rateType?.displayName}</span>
+                  <EntityNumberInput
+                    className="rates__amount"
+                    aria-label={`${rate.rateType?.displayName ?? ''} rate`}
+                    entity={rate}
+                    property="amount"
+                    prefix="$"
+                    thousandSeparator=","
+                    decimalScale={2}
+                    fixedDecimalScale
+                    hideControls
+                    readOnly={readOnly}
+                  />
+                  <Button
+                    size="xs"
+                    color="red"
+                    variant="subtle"
+                    disabled={readOnly}
+                    onClick={() => staffingResource.deleteRate(rate)}
+                  >
+                    Delete
+                  </Button>
+                </div>
+              </ValidationForm>
+            ))}
+          </div>
         )}
       </div>
-
-      {sortedRates.length === 0 ? (
-        <p className="rates__empty">
-          No rates found. Please add a rate by clicking the 'Add' button.
-        </p>
-      ) : (
-        <div className="rates__list">
-          {sortedRates.map((rate) => (
-            // Validates the rate as a whole; the amount shows the errors about it.
-            <ValidationForm key={rate.id} model={rate}>
-              <div className="rates__row">
-                <span className="rates__type">{rate.rateType?.displayName}</span>
-                <EntityNumberInput
-                  className="rates__amount"
-                  aria-label={`${rate.rateType?.displayName ?? ''} rate`}
-                  entity={rate}
-                  property="amount"
-                  prefix="$"
-                  thousandSeparator=","
-                  decimalScale={2}
-                  fixedDecimalScale
-                  hideControls
-                  readOnly={readOnly}
-                />
-                <Button
-                  size="xs"
-                  color="red"
-                  variant="subtle"
-                  disabled={readOnly}
-                  onClick={() => staffingResource.deleteRate(rate)}
-                >
-                  Delete
-                </Button>
-              </div>
-            </ValidationForm>
-          ))}
-        </div>
-      )}
-    </div>
+    </>
   );
 }

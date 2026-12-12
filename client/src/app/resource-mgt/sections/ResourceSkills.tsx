@@ -24,51 +24,51 @@ export function ResourceSkills({ staffingResource, readOnly, unitOfWork }: Secti
   );
 
   return (
-    <div className="skills">
-      <div className="skills__header">
-        <h3 className="temphire-section-heading">Skills:</h3>
-        {!readOnly && (
-          <Button
-            size="xs"
-            variant="outline"
-            leftSection={<IconPlus size={14} />}
-            onClick={() => staffingResource.addSkill()}
-          >
-            Add
-          </Button>
+    <>
+      <h3 className="temphire-section-heading">Skills:</h3>
+
+      <div className="skills">
+        <Button
+          size="xs"
+          variant="outline"
+          leftSection={<IconPlus size={14} />}
+          disabled={readOnly}
+          onClick={() => staffingResource.addSkill()}
+        >
+          Add
+        </Button>
+
+        {skills.length === 0 ? (
+          <p className="skills__empty">
+            No skills found. Please add a skill by clicking the 'Add' button.
+          </p>
+        ) : (
+          <div className="skills__list">
+            {skills.map((skill) => (
+              <ValidationForm key={skill.id} model={skill}>
+                <div className="skills__row">
+                  <EntityTextInput
+                    className="skills__input"
+                    aria-label="Skill"
+                    entity={skill}
+                    property="description"
+                    readOnly={readOnly}
+                  />
+                  <Button
+                    size="xs"
+                    color="red"
+                    variant="subtle"
+                    disabled={readOnly}
+                    onClick={() => staffingResource.deleteSkill(skill)}
+                  >
+                    Delete
+                  </Button>
+                </div>
+              </ValidationForm>
+            ))}
+          </div>
         )}
       </div>
-
-      {skills.length === 0 ? (
-        <p className="skills__empty">
-          No skills found. Please add a skill by clicking the 'Add' button.
-        </p>
-      ) : (
-        <div className="skills__list">
-          {skills.map((skill) => (
-            <ValidationForm key={skill.id} model={skill}>
-              <div className="skills__row">
-                <EntityTextInput
-                  className="skills__input"
-                  aria-label="Skill"
-                  entity={skill}
-                  property="description"
-                  readOnly={readOnly}
-                />
-                <Button
-                  size="xs"
-                  color="red"
-                  variant="subtle"
-                  disabled={readOnly}
-                  onClick={() => staffingResource.deleteSkill(skill)}
-                >
-                  Delete
-                </Button>
-              </div>
-            </ValidationForm>
-          ))}
-        </div>
-      )}
-    </div>
+    </>
   );
 }
