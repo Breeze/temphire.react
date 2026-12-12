@@ -144,7 +144,7 @@ the rest of the code, and anything in `{ }` is a JavaScript expression.
 | `(click)="save()"` | `onClick={() => save()}` |
 | `class="summary"`, `[class.editable]="!readOnly()"` | ``className={`summary${readOnly ? '' : ' editable'}`}`` |
 | `<ng-container>` | `<>...</>` (a *fragment*) |
-| `{{ rate.amount \| currency: 'USD' }}` | `{usd.format(rate.amount)}` - no pipes; call a function |
+| `{{ meter.value.limit \| currency: 'USD' }}` | `{budget.format(meter.limit)}` - no pipes; call a function |
 | `[(ngModel)]="address.city"` | no two-way binding; see section 12 |
 
 From the shell (`App.tsx`), showing the toolbar only while signed in:

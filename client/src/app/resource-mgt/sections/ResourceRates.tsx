@@ -10,20 +10,11 @@ import { ItemSelector } from '../ItemSelector';
 import type { SectionProps } from '../ResourceDetail';
 import './ResourceRates.css';
 
-/** Angular's `currency: 'USD' : 'symbol' : '1.2-2'` pipe. */
-const usd = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-
 /**
  * The resource's rate card, one row per rate type, sorted by the type's sequence.
  *
  * Port of the Angular client's `resource-mgt/sections/resource-rates.component.ts` (and before it
- * of `StaffingResourceRatesViewModel.cs`).  React has no pipes; formatting is a plain function call
- * in the JSX - here `Intl.NumberFormat` in place of Angular's `currency` pipe.
+ * of `StaffingResourceRatesViewModel.cs`).
  */
 export function ResourceRates({ staffingResource, readOnly, unitOfWork }: SectionProps) {
   useUnitOfWork(unitOfWork);
@@ -83,23 +74,18 @@ export function ResourceRates({ staffingResource, readOnly, unitOfWork }: Sectio
             <ValidationForm key={rate.id} model={rate}>
               <div className="rates__row">
                 <span className="rates__type">{rate.rateType?.displayName}</span>
-                {readOnly ? (
-                  <span className="rates__amount rates__amount--text">
-                    {usd.format(rate.amount ?? 0)}
-                  </span>
-                ) : (
-                  <EntityNumberInput
-                    className="rates__amount"
-                    aria-label={`${rate.rateType?.displayName ?? ''} rate`}
-                    entity={rate}
-                    property="amount"
-                    prefix="$"
-                    thousandSeparator=","
-                    decimalScale={2}
-                    fixedDecimalScale
-                    hideControls
-                  />
-                )}
+                <EntityNumberInput
+                  className="rates__amount"
+                  aria-label={`${rate.rateType?.displayName ?? ''} rate`}
+                  entity={rate}
+                  property="amount"
+                  prefix="$"
+                  thousandSeparator=","
+                  decimalScale={2}
+                  fixedDecimalScale
+                  hideControls
+                  readOnly={readOnly}
+                />
                 <Button
                   size="xs"
                   color="red"
