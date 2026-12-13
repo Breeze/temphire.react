@@ -7,6 +7,7 @@ import {
   useValidationScope,
 } from 'ideablade-validation/react';
 import { Loader } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
 import {
   IconDeviceFloppy,
   IconPencil,
@@ -38,6 +39,12 @@ import { ResourceSearch, ResourceSearchHandle } from './ResourceSearch';
 import { describeProblems } from './resource-tabs';
 
 type EditMode = 'view' | 'edit';
+
+/** What the user is told after a Refresh that discarded unsaved changes. */
+const CHANGES_DISCARDED = {
+  title: 'Latest data loaded',
+  message: 'Your unsaved changes were discarded. You now see what is saved, including changes by other users.',
+};
 
 /**
  * The workspace: a search pane across the top and the detail of the selected resource underneath,
@@ -187,8 +194,11 @@ export function ResourceMgt() {
   /**
    * Port of `StaffingResourceDetailViewModel.Start(id, editMode)`.  The unit of work is chosen by
    * edit mode - the shared one for viewing, a sandbox keyed on the resource id for editing.
+   *
+   * @returns false when the resource no longer exists; the detail is closed then.
    */
-  async function loadDetail(id: string, mode: EditMode): Promise<void> {
+  async function loadDetail(id: string, mode: EditMode): Promise<boolean> {
+    let found = false;
     await run(async () => {
       const key = mode === 'view' ? SHARED_UNIT_OF_WORK_KEY : id;
       const uow = unitOfWorkManager.get(key);
@@ -202,7 +212,9 @@ export function ResourceMgt() {
       }
 
       attach(uow, resource, mode);
+      found = true;
     });
+    return found;
   }
 
   /**
@@ -386,15 +398,22 @@ export function ResourceMgt() {
     });
   }
 
-  /** Port of `StaffingResourceDetailViewModel.RefreshData`. */
+  /**
+   * Port of `StaffingResourceDetailViewModel.RefreshData`.  Reloads the resource in the mode it is
+   * in, discarding unsaved changes.
+   *
+   * When changes were discarded, a message says so, because the screen may not show it: after two
+   * users add the same skill, the second one's is replaced by the first one's, which looks the same.
+   */
   async function refresh(): Promise<void> {
     const id = staffingResourceId;
     if (!id || !unitOfWork) {
       return;
     }
 
+    const hadChanges = unitOfWork.hasChanges();
     if (
-      unitOfWork.hasChanges() &&
+      hadChanges &&
       (await confirm('There are unsaved changes. Refreshing the data will discard all unsaved changes.')) !== 'ok'
     ) {
       return;
@@ -402,7 +421,17 @@ export function ResourceMgt() {
 
     await run(async () => {
       unitOfWork.clear();
-      await loadDetail(id, editMode);
+      if (!isReadOnly) {
+        // The shared cache is as old as the sandbox was: Cancel would go back to the old data.
+        unitOfWorkManager.get(SHARED_UNIT_OF_WORK_KEY).clear();
+      }
+      const found = await loadDetail(id, editMode);
+
+      if (hadChanges && found) {
+        // An error about the discarded changes, such as a refused save, no longer applies.
+        notifications.clean();
+        notifications.show({ color: 'blue', ...CHANGES_DISCARDED, autoClose: 6000 });
+      }
     });
   }
 

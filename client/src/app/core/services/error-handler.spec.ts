@@ -3,7 +3,7 @@ import { ProblemTypes } from 'breeze-client';
 import { vi } from 'vitest';
 
 import { HttpError } from './api-fetch';
-import { CONCURRENCY_CONFLICT, describe as describeError, showError } from './error-handler';
+import { CONCURRENCY_CONFLICT, REFUSED_BY_SERVER, describe as describeError, showError } from './error-handler';
 import { SERVER_UNREACHABLE } from './server-unreachable';
 
 /** Port of the Angular client's `core/services/error-handler.service.spec.ts`. */
@@ -64,6 +64,28 @@ describe('describe', () => {
     });
 
     expect(describeError(error).detail).toBe("'City' is required");
+  });
+
+  // Two users added the same skill: each save is valid on its own client, and the server refuses the second.
+  it('tells the user to refresh when the server finds a rule broken, after saying which', () => {
+    const errorMessage = 'A staffing resource must have each skill only once';
+    const refused = Object.assign(new Error(errorMessage), {
+      status: 403,
+      entityErrors: [{ errorMessage, isServerError: true }],
+    });
+
+    expect(describeError(refused)).toEqual({
+      summary: 'The changes could not be saved',
+      detail: `${errorMessage}\n${REFUSED_BY_SERVER}`,
+    });
+  });
+
+  it("does not suggest a refresh for the client's own validation errors", () => {
+    const invalid = Object.assign(new Error('Client side validation errors encountered'), {
+      entityErrors: [{ errorMessage: "'Description' is required", isServerError: false }],
+    });
+
+    expect(describeError(invalid).detail).toBe("'Description' is required");
   });
 
   // A save that conflicted with someone else's, as the Breeze client reports it: a save error whose
