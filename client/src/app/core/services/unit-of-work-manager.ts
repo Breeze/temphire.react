@@ -1,6 +1,6 @@
 import { EntityManagerProvider } from './entity-manager-provider';
 import { EventAggregator } from './event-aggregator';
-import { UnitOfWork } from './unit-of-work';
+import { UnitOfWork, UnitOfWorkCallbacks } from './unit-of-work';
 
 /** The key used for the single shared, view-only unit of work.  DevForce used `Guid.Empty`. */
 export const SHARED_UNIT_OF_WORK_KEY = '00000000-0000-0000-0000-000000000000';
@@ -23,11 +23,12 @@ export const SHARED_UNIT_OF_WORK_KEY = '00000000-0000-0000-0000-000000000000';
  * can still return the old one, which is harmless.  A `FinalizationRegistry` removes the keys of
  * collected units of work.
  *
- * **Saves and sign-out come as events** (`EventAggregator`), as `SavedMessage` and
- * `LoggedOutMessage` did in Punch.  A unit of work announces its saves there, and every manager -
- * every workspace's - subscribes when it is created: after a save it drops its shared cache, and at
- * sign-out it forgets every unit of work.  Nobody calls a manager for either.  A manager lives as
- * long as the app, so it never unsubscribes.  (Angular: an `effect` reading the event's signal.)
+ * **Saves, refreshes and sign-out come as events** (`EventAggregator`), as `SavedMessage` and
+ * `LoggedOutMessage` did in Punch.  A unit of work announces its saves and refreshes there, and
+ * every manager - every workspace's - subscribes when it is created: after a save or a refresh it
+ * drops its shared cache, and at sign-out it forgets every unit of work.  Nobody calls a manager for
+ * any of them.  A manager lives as long as the app, so it never unsubscribes.  (Angular: an
+ * `effect` reading the event's signal.)
  */
 export abstract class UnitOfWorkManager<T extends UnitOfWork> {
   private readonly cache = new Map<string, WeakRef<T>>();
@@ -44,17 +45,18 @@ export abstract class UnitOfWorkManager<T extends UnitOfWork> {
     private readonly events: EventAggregator,
   ) {
     // `IHandle<SavedMessage>` and `IHandle<LoggedOutMessage>`.  Listeners run synchronously, as
-    // soon as the save has committed: before anything reloads.
+    // soon as the save has committed or the unit of work was refreshed: before anything reloads.
     events.onSaved((save) => this.dropSharedCache(save.unitOfWork?.deref()));
+    events.onRefreshed((refresh) => this.dropSharedCache(refresh.unitOfWork.deref()));
     events.onLoggedOut(() => this.forgetAll());
   }
 
   /**
    * Creates the workspace's unit of work.
    *
-   * @param onCommitted to be passed to the unit of work, which calls it after every successful save.
+   * @param callbacks to be passed to the unit of work, which calls them after every save and refresh.
    */
-  protected abstract newUnitOfWork(onCommitted: () => void): T;
+  protected abstract newUnitOfWork(callbacks: UnitOfWorkCallbacks): T;
 
   /** Returns the unit of work for `key`, creating it if there is none, or it has been collected. */
   get(key: string): T {
@@ -70,10 +72,13 @@ export abstract class UnitOfWorkManager<T extends UnitOfWork> {
 
   /**
    * Creates a unit of work without keeping it under a key - port of `IUnitOfWorkManager.Create`.
-   * See `add`.  Its saves are announced as events.
+   * See `add`.  Its saves and refreshes are announced as events.
    */
   create(): T {
-    const unitOfWork = this.newUnitOfWork(() => this.events.saved(unitOfWork));
+    const unitOfWork = this.newUnitOfWork({
+      onCommitted: () => this.events.saved(unitOfWork),
+      onRefreshed: () => this.events.refreshed(unitOfWork),
+    });
     return unitOfWork;
   }
 
@@ -99,16 +104,20 @@ export abstract class UnitOfWorkManager<T extends UnitOfWork> {
   }
 
   /**
-   * After a save: drops the shared unit of work's cache, unless there is none (yet, or any more) or
-   * it is `saved`, the one just saved.  Any workspace's save can change what this one has loaded,
-   * and it happened in a sandbox, so the shared unit of work still holds whatever it last loaded,
-   * including children the save just deleted.  A Breeze query merge never detaches cached entities
-   * the server omitted, so re-querying would not remove them; the cache has to be dropped and
-   * re-seeded.
+   * After a save or a refresh: drops the shared unit of work's cache, unless there is none (yet, or
+   * any more) or it is `source`, the one just saved or refreshed.
+   *
+   * Any workspace's save can change what this one has loaded, and it happened in a sandbox, so the
+   * shared unit of work still holds whatever it last loaded, including children the save just
+   * deleted.  A Breeze query merge never detaches cached entities the server omitted, so re-querying
+   * would not remove them; the cache has to be dropped and re-seeded.
+   *
+   * A refreshed sandbox loads data newer than the shared cache holds, perhaps with other users'
+   * changes, so going back to the shared unit of work (Cancel) would show the older data.
    */
-  protected dropSharedCache(saved: object | undefined): void {
+  protected dropSharedCache(source: object | undefined): void {
     const shared = this.find(SHARED_UNIT_OF_WORK_KEY);
-    if (shared && shared !== saved) {
+    if (shared && shared !== source) {
       shared.clear();
     }
   }

@@ -7,7 +7,6 @@ import {
   useValidationScope,
 } from 'ideablade-validation/react';
 import { Loader } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
 import {
   IconDeviceFloppy,
   IconPencil,
@@ -25,7 +24,7 @@ import { useBusy } from '../core/hooks/use-busy';
 import { useUnitOfWork } from '../core/hooks/use-unit-of-work';
 import { useAuth, useServices } from '../core/services/app-services';
 import type { SavedElsewhere } from '../core/services/event-aggregator';
-import { confirm, confirmYesNo, confirmYesNoCancel, openDialog } from '../core/services/dialog.service';
+import { confirmYesNo, confirmYesNoCancel, openDialog } from '../core/services/dialog.service';
 import { showError } from '../core/services/error-handler';
 import { useLeaveGuard } from '../core/services/leave-guard';
 import { ResourceMgtUnitOfWork } from '../core/services/resource-mgt-unit-of-work';
@@ -39,12 +38,6 @@ import { ResourceSearch, ResourceSearchHandle } from './ResourceSearch';
 import { describeProblems } from './resource-tabs';
 
 type EditMode = 'view' | 'edit';
-
-/** What the user is told after a Refresh that discarded unsaved changes. */
-const CHANGES_DISCARDED = {
-  title: 'Latest data loaded',
-  message: 'Your unsaved changes were discarded. You now see what is saved, including changes by other users.',
-};
 
 /**
  * The workspace: a search pane across the top and the detail of the selected resource underneath,
@@ -73,7 +66,7 @@ const CHANGES_DISCARDED = {
  *    that created them.  The toolbar always holds the latest ones (see `commands` below).
  */
 export function ResourceMgt() {
-  const { resourceMgtUnitOfWorkManager: unitOfWorkManager, saveHandler, events } = useServices();
+  const { resourceMgtUnitOfWorkManager: unitOfWorkManager, saveHandler, refreshHandler, events } = useServices();
 
   /** Only editors may add, change or delete; readers see the same screens read-only. */
   const mayEdit = useAuth((session) => session.canEditStaffing);
@@ -398,41 +391,12 @@ export function ResourceMgt() {
     });
   }
 
-  /**
-   * Port of `StaffingResourceDetailViewModel.RefreshData`.  Reloads the resource in the mode it is
-   * in, discarding unsaved changes.
-   *
-   * When changes were discarded, a message says so, because the screen may not show it: after two
-   * users add the same skill, the second one's is replaced by the first one's, which looks the same.
-   */
+  /** Port of `StaffingResourceDetailViewModel.RefreshData`: reloads in the mode the screen is in. */
   async function refresh(): Promise<void> {
     const id = staffingResourceId;
-    if (!id || !unitOfWork) {
-      return;
+    if (id && unitOfWork) {
+      await refreshHandler.refresh(unitOfWork, () => loadDetail(id, editMode));
     }
-
-    const hadChanges = unitOfWork.hasChanges();
-    if (
-      hadChanges &&
-      (await confirm('There are unsaved changes. Refreshing the data will discard all unsaved changes.')) !== 'ok'
-    ) {
-      return;
-    }
-
-    await run(async () => {
-      unitOfWork.clear();
-      if (!isReadOnly) {
-        // The shared cache is as old as the sandbox was: Cancel would go back to the old data.
-        unitOfWorkManager.get(SHARED_UNIT_OF_WORK_KEY).clear();
-      }
-      const found = await loadDetail(id, editMode);
-
-      if (hadChanges && found) {
-        // An error about the discarded changes, such as a refused save, no longer applies.
-        notifications.clean();
-        notifications.show({ color: 'blue', ...CHANGES_DISCARDED, autoClose: 6000 });
-      }
-    });
   }
 
   // ------------------------------------------------------------------------------------------
