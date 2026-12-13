@@ -9,6 +9,7 @@ import { expressionFunctions } from '../validation/expression-functions';
 import { setTokenSource } from './api-fetch';
 import { AuthService, AuthState } from './auth.service';
 import { EntityManagerProvider } from './entity-manager-provider';
+import { RefreshHandler } from './refresh-handler';
 import { SaveHandler } from './save-handler';
 import { ResourceMgtUnitOfWorkManager } from './resource-mgt-unit-of-work-manager';
 import { EventAggregator } from './event-aggregator';
@@ -33,7 +34,7 @@ import { createQueryClient } from './query-client';
  */
 export interface AppServices {
   readonly emProvider: EntityManagerProvider;
-  /** The app-wide events: saves, sign-out (Punch's `IEventAggregator`). */
+  /** The app-wide events: saves, refreshes, sign-out (Punch's `IEventAggregator`). */
   readonly events: EventAggregator;
   /** The Resource Management workspace's units of work. */
   readonly resourceMgtUnitOfWorkManager: ResourceMgtUnitOfWorkManager;
@@ -42,6 +43,8 @@ export interface AppServices {
   readonly validation: ValidationService;
   /** How every workspace saves: validates the data when Save is clicked. */
   readonly saveHandler: SaveHandler;
+  /** How every workspace refreshes: asks before discarding changes, and says that it did. */
+  readonly refreshHandler: RefreshHandler;
   /** The cache of data that is only shown (TanStack Query); `main.tsx` provides it to `useQuery`. */
   readonly queryClient: QueryClient;
 }
@@ -78,6 +81,7 @@ export function createAppServices(): AppServices {
   const resourceMgtUnitOfWorkManager = new ResourceMgtUnitOfWorkManager(emProvider, events);
   const auth = new AuthService(emProvider, events);
   const saveHandler = new SaveHandler();
+  const refreshHandler = new RefreshHandler();
   // After the unit-of-work managers: it relies on their dropping the shared cache first on a save.
   const queryClient = createQueryClient(events);
 
@@ -85,7 +89,16 @@ export function createAppServices(): AppServices {
   // of `provideHttpClient(withInterceptors([authInterceptor]))`.
   setTokenSource(auth);
 
-  return { emProvider, events, resourceMgtUnitOfWorkManager, auth, validation, saveHandler, queryClient };
+  return {
+    emProvider,
+    events,
+    resourceMgtUnitOfWorkManager,
+    auth,
+    validation,
+    saveHandler,
+    refreshHandler,
+    queryClient,
+  };
 }
 
 const AppServicesContext = createContext<AppServices | null>(null);

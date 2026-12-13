@@ -77,10 +77,17 @@ export function describe(error: unknown): { summary: string; detail: string } {
   }
 
   // Breeze wraps save failures in an error carrying the server's entityErrors.
-  const breezeErrors = (unwrapped as { entityErrors?: { errorMessage?: string }[] })?.entityErrors;
+  const breezeErrors = (
+    unwrapped as { entityErrors?: { errorMessage?: string; isServerError?: boolean }[] }
+  )?.entityErrors;
   if (Array.isArray(breezeErrors) && breezeErrors.length) {
     const messages = breezeErrors.map((e) => e.errorMessage).filter((m): m is string => !!m);
-    return { summary: 'The changes could not be saved', detail: unique(messages) };
+    // The client's own validation passed, or the save would not have been sent.
+    const refused = breezeErrors.some((e) => e.isServerError);
+    return {
+      summary: 'The changes could not be saved',
+      detail: unique(messages) + (refused ? `\n${REFUSED_BY_SERVER}` : ''),
+    };
   }
 
   // Any other failed Breeze request: an Error carrying the response `status` and `body`.
@@ -156,3 +163,14 @@ export const CONCURRENCY_CONFLICT = {
     'Another user changed or deleted some of this data after you loaded it, so your changes were not ' +
     'saved. Click Refresh to load the latest data, then make your changes again and save.',
 };
+
+/**
+ * Added to the broken rules when the server refuses a save.  The client runs the same rules before it
+ * saves, on the data it has loaded, so a rule that only the server finds broken usually means another
+ * user has changed the data since, such as by adding the same skill.  That is no concurrency conflict:
+ * no record was changed by both.  The rule alone would not tell the user what to do about a problem
+ * that is not on their screen.
+ */
+export const REFUSED_BY_SERVER =
+  'Another user may have changed this data after you loaded it. Click Refresh to load the latest ' +
+  'data, then make your changes again if they are still needed.';

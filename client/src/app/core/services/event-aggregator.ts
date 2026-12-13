@@ -25,6 +25,15 @@ export interface SavedElsewhere {
   readonly staffingResourceIds: readonly string[];
 }
 
+/**
+ * A refresh of a unit of work: it was emptied, to be loaded again from the server.  A new object for
+ * every one.
+ */
+export interface RefreshedEvent {
+  /** The unit of work that was refreshed.  Held weakly, as in `SavedEvent`. */
+  readonly unitOfWork: WeakRef<object>;
+}
+
 /** A sign-out.  A new object for every one. */
 export type LoggedOutEvent = Readonly<Record<string, never>>;
 
@@ -61,11 +70,12 @@ class EventChannel<T> {
  * Angular holds each event's latest occurrence in a signal.  React has no signals, so an event here
  * is a subscription (`onSaved`, `IHandle<SavedMessage>`) plus the latest occurrence (`lastSave`).
  * The search list reloads on a save through TanStack Query (`query-client.ts`).  A notification method
- * (`saved`, `loggedOut`) publishes one.  The aggregator only carries the events; it knows nothing of
+ * (`saved`, `refreshed`, `loggedOut`) publishes one.  The aggregator only carries the events; it knows nothing of
  * who listens.  Created once in `createAppServices` (`useServices().events`).
  */
 export class EventAggregator {
   private readonly saves = new EventChannel<SavedEvent>();
+  private readonly refreshes = new EventChannel<RefreshedEvent>();
   private readonly logouts = new EventChannel<LoggedOutEvent>();
 
   /**
@@ -80,6 +90,12 @@ export class EventAggregator {
   readonly onSaved = this.saves.subscribe;
 
   /**
+   * Subscribes to the refreshes of units of work.  Every unit-of-work manager drops its shared cache
+   * on one, as after a save.  Nothing was changed, so the search list doesn't reload.
+   */
+  readonly onRefreshed = this.refreshes.subscribe;
+
+  /**
    * Subscribes to sign-outs - port of Punch's `LoggedOutMessage`.  Every unit-of-work manager
    * forgets its units of work on one.  Nothing reads the latest sign-out, so unlike saves there is
    * no `lastLogout`.
@@ -89,6 +105,11 @@ export class EventAggregator {
   /** Called by a unit of work after every successful save. */
   saved(unitOfWork: object): void {
     this.saves.publish({ unitOfWork: new WeakRef(unitOfWork) });
+  }
+
+  /** Called by a unit of work for every refresh (`UnitOfWork.refresh`). */
+  refreshed(unitOfWork: object): void {
+    this.refreshes.publish({ unitOfWork: new WeakRef(unitOfWork) });
   }
 
   /** Called when a change was saved outside the app's units of work, such as by Quinn. */

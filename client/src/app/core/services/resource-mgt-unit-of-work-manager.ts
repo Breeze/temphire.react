@@ -1,4 +1,5 @@
 import { ResourceMgtUnitOfWork } from './resource-mgt-unit-of-work';
+import type { UnitOfWorkCallbacks } from './unit-of-work';
 import { UnitOfWorkManager } from './unit-of-work-manager';
 
 /**
@@ -8,7 +9,7 @@ import { UnitOfWorkManager } from './unit-of-work-manager';
  * unit of work.
  */
 export class ResourceMgtUnitOfWorkManager extends UnitOfWorkManager<ResourceMgtUnitOfWork> {
-  protected override newUnitOfWork(onCommitted: () => void): ResourceMgtUnitOfWork {
-    return new ResourceMgtUnitOfWork(this.emProvider, onCommitted);
+  protected override newUnitOfWork(callbacks: UnitOfWorkCallbacks): ResourceMgtUnitOfWork {
+    return new ResourceMgtUnitOfWork(this.emProvider, callbacks);
   }
 }

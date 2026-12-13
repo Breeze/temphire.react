@@ -24,7 +24,7 @@ import { useBusy } from '../core/hooks/use-busy';
 import { useUnitOfWork } from '../core/hooks/use-unit-of-work';
 import { useAuth, useServices } from '../core/services/app-services';
 import type { SavedElsewhere } from '../core/services/event-aggregator';
-import { confirm, confirmYesNo, confirmYesNoCancel, openDialog } from '../core/services/dialog.service';
+import { confirmYesNo, confirmYesNoCancel, openDialog } from '../core/services/dialog.service';
 import { showError } from '../core/services/error-handler';
 import { useLeaveGuard } from '../core/services/leave-guard';
 import { ResourceMgtUnitOfWork } from '../core/services/resource-mgt-unit-of-work';
@@ -66,7 +66,7 @@ type EditMode = 'view' | 'edit';
  *    that created them.  The toolbar always holds the latest ones (see `commands` below).
  */
 export function ResourceMgt() {
-  const { resourceMgtUnitOfWorkManager: unitOfWorkManager, saveHandler, events } = useServices();
+  const { resourceMgtUnitOfWorkManager: unitOfWorkManager, saveHandler, refreshHandler, events } = useServices();
 
   /** Only editors may add, change or delete; readers see the same screens read-only. */
   const mayEdit = useAuth((session) => session.canEditStaffing);
@@ -187,8 +187,11 @@ export function ResourceMgt() {
   /**
    * Port of `StaffingResourceDetailViewModel.Start(id, editMode)`.  The unit of work is chosen by
    * edit mode - the shared one for viewing, a sandbox keyed on the resource id for editing.
+   *
+   * @returns false when the resource no longer exists; the detail is closed then.
    */
-  async function loadDetail(id: string, mode: EditMode): Promise<void> {
+  async function loadDetail(id: string, mode: EditMode): Promise<boolean> {
+    let found = false;
     await run(async () => {
       const key = mode === 'view' ? SHARED_UNIT_OF_WORK_KEY : id;
       const uow = unitOfWorkManager.get(key);
@@ -202,7 +205,9 @@ export function ResourceMgt() {
       }
 
       attach(uow, resource, mode);
+      found = true;
     });
+    return found;
   }
 
   /**
@@ -386,24 +391,12 @@ export function ResourceMgt() {
     });
   }
 
-  /** Port of `StaffingResourceDetailViewModel.RefreshData`. */
+  /** Port of `StaffingResourceDetailViewModel.RefreshData`: reloads in the mode the screen is in. */
   async function refresh(): Promise<void> {
     const id = staffingResourceId;
-    if (!id || !unitOfWork) {
-      return;
+    if (id && unitOfWork) {
+      await refreshHandler.refresh(unitOfWork, () => loadDetail(id, editMode));
     }
-
-    if (
-      unitOfWork.hasChanges() &&
-      (await confirm('There are unsaved changes. Refreshing the data will discard all unsaved changes.')) !== 'ok'
-    ) {
-      return;
-    }
-
-    await run(async () => {
-      unitOfWork.clear();
-      await loadDetail(id, editMode);
-    });
   }
 
   // ------------------------------------------------------------------------------------------
