@@ -306,7 +306,7 @@ how usage is counted, and how to change the budgets or the prices - in detail.
 
 Quinn finds people by what their summaries and past jobs say, such as languages, degrees and
 certifications (*Who speaks French?*, *Who has a bachelor's degree?*), with the server's
-`search_free_text` tool.  It searches in one of two ways, chosen by the server's
+`staffing_resource_free_text_search` tool.  It searches in one of two ways, chosen by the server's
 `FreeTextSearch:UseFullTextSearch` setting:
 
 | | Keyword search (the default) | SQL Server Full-Text Search |
