@@ -2,14 +2,14 @@
 #
 # TempHire, React client: one image with the server and the client it serves.
 #   1. Node builds the client (Vite's production build: same-origin API, no dev server), with the
-#      Node version pinned in .node-version.
+#      Node major version pinned in .node-version.
 #   2. The .NET SDK publishes the server (the server/ submodule).
 #   3. The ASP.NET Core runtime image runs the server, with the client in its wwwroot.
 # compose.yaml runs it next to SQL Server; see docker/README.md.  The same as temphire.angular's
 # Dockerfile, but for the client's build and the port: 8444, so both versions can run at once.
 
 # ---- 1. The client ------------------------------------------------------------------------------
-FROM node:26.13.1-slim AS client
+FROM node:26-slim AS client
 WORKDIR /src
 COPY client/package.json client/package-lock.json client/
 RUN cd client && npm ci --no-audit --no-fund

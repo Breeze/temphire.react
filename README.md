@@ -40,7 +40,8 @@ side by side.
 ## Prerequisites
 
 - [.NET SDK](https://dotnet.microsoft.com/download) 10.0 or later
-- [Node.js](https://nodejs.org) **26.13.1**, pinned in `.node-version` (`nvs auto` picks it up)
+- [Node.js](https://nodejs.org) **26**, any minor version: `.node-version` pins only the major version
+  (`nvs auto` picks the newest installed 26.x)
 - SQL Server **LocalDB** (Visual Studio's "Data storage and processing" workload, or SQL Server
   Express), or any SQL Server - see the server's
   [prerequisites](https://github.com/Breeze/temphire.server#prerequisites).  An instance with
