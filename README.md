@@ -357,7 +357,7 @@ places), a plausible date of birth (neither in the future nor more than 123 year
 experience that starts on or after the date of birth, isn't in the future and ends after it starts
 or not at all (the current job), and a resource with at least one address and one phone number,
 at most one of each type, one rate per type and no skill twice (whatever its case), who is at least 18 years old when hired.  Both are
-read by [IdeaBlade.Validation / `ideablade-validation`](https://github.com/Breeze/ideablade-validation),
+read by [IdeaBlade.Validation / `ideablade-validation`](https://github.com/Breeze/ideablade-validation) ([docs](https://breeze.github.io/ideablade-validation/)),
 which surfaces every rule as the same kind of `ValidationError` on both sides; the server's README
 describes the server half in [Validation](https://github.com/Breeze/temphire.server#validation).
 On the client:
@@ -393,7 +393,7 @@ On the client:
   user causes shows at once, on every field it is about, touched or not.  Save stays enabled while
   rules are broken: clicking it shows every error, and a "Not saved" notification says why nothing
   happened and where to look.  An entity added after that starts with its errors hidden again.  The library's
-  [Showing errors](https://github.com/Breeze/ideablade-validation/blob/main/docs/concepts.md#showing-errors-error-visibility)
+  [Showing errors](https://breeze.github.io/ideablade-validation/concepts#showing-errors-error-visibility)
   describes the rules.
 - **Rules about a whole entity**, such as "at least one address", have no field.  Validating the
   whole unit of work keeps them current - deleting a resource's last address breaks the resource's
