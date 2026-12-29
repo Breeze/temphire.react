@@ -342,7 +342,7 @@ Full-Text Search, it stops at startup and says so.  See the server's
 
 ## Validation
 
-> Validation uses IdeaBlade Validation 0.4.1: [`ideablade-validation`](https://www.npmjs.com/package/ideablade-validation)
+> Validation uses IdeaBlade Validation 0.4.2: [`ideablade-validation`](https://www.npmjs.com/package/ideablade-validation)
 > on npm and [`IdeaBlade.Validation`](https://www.nuget.org/packages/IdeaBlade.Validation) on NuGet.
 > As with any 0.x version, its API may still change between minor versions.
 
